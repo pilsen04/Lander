@@ -1,0 +1,58 @@
+#login { min-height: 100svh; width: min(100% - 32px, 360px); margin: auto; display: grid; align-content: center; gap: 14px; text-align: center; }
+#login img { width: 200px; aspect-ratio: 1; object-fit: cover; object-position: 50% 15%; border-radius: 50%; margin: auto; }
+#login h1 { font-size: 32px; margin-bottom: 6px; }
+#panel { max-width: 1000px; margin: auto; padding: 28px max(4vw, 16px) 80px; }
+#panel header { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+#panel header h1 { font-size: 36px; color: var(--oro-fuerte); }
+nav { display: flex; gap: 10px; }
+section { padding: 28px 0; border-top: 1px solid #e6c27a4d; }
+section h2 { font-size: 27px; margin-bottom: 14px; }
+.nota { color: var(--suave); max-width: 65ch; margin-bottom: 14px; }
+ul { list-style: none; }
+
+.ajustes { display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: center; }
+.ajustes label { display: flex; gap: 14px; align-items: center; cursor: pointer; color: var(--suave); }
+.ajustes label b { display: block; color: var(--crema); }
+.ajustes > p { margin-left: auto; font-size: 19px; }
+.ajustes > p b { font-size: 44px; line-height: 1; color: var(--oro-fuerte); }
+[role=switch] { appearance: none; flex: none; width: 56px; height: 32px; margin: 0; border-radius: 16px; background: #4a5670; cursor: pointer; position: relative; transition: background .15s; }
+[role=switch]::after { content: ""; position: absolute; inset: 4px auto 4px 4px; width: 24px; border-radius: 50%; background: #fff; transition: transform .15s; }
+[role=switch]:checked { background: #3a9a2a; }
+[role=switch]:checked::after { transform: translateX(24px); }
+
+.soltar { position: relative; display: grid; place-items: center; min-height: 120px; padding: 20px; border: 2px dashed #e6c27a99; border-radius: 8px; cursor: pointer; text-align: center; }
+.soltar:hover, .soltar.encima { background: var(--azul-claro); }
+.soltar:focus-within { outline: 3px solid var(--oro-fuerte); }
+.soltar input, .camara input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.camara { position: relative; }
+.camara:focus-within { outline: 3px solid var(--oro-fuerte); outline-offset: 3px; }
+.camara, .en-movil { display: none; }
+/* En teléfono y tableta: cámara y galería como dos botones */
+@media (pointer: coarse) {
+  .origen { display: grid; gap: 12px; }
+  .camara { display: flex; min-height: 60px; font-size: 19px; }
+  .en-movil { display: inline; font-weight: 600; }
+  .en-pc { display: none; }
+  .soltar { min-height: 60px; padding: 10px; border: 1px solid #fbf3e266; border-radius: 6px; }
+}
+#pendientes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin: 18px 0; }
+#pendientes img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 6px; margin-bottom: 8px; }
+
+#participantes li { display: grid; grid-template-columns: 56px minmax(0, 1fr) 90px auto; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid #fbf3e21f; }
+#participantes img { width: 56px; height: 70px; object-fit: cover; border-radius: 4px; }
+#participantes .campo { border-color: transparent; background: none; padding-inline: 8px; }
+#participantes .campo:hover, #participantes .campo:focus { border-color: #e6c27a80; background: #0a1425; }
+.barra { height: 6px; margin: 2px 8px 0; border-radius: 3px; background: #fbf3e21f; overflow: hidden; }
+.barra i { display: block; height: 100%; background: var(--oro); }
+.cuenta { text-align: right; font-variant-numeric: tabular-nums; }
+.quitar { border: 0; background: none; min-height: 44px; padding: 0 8px; cursor: pointer; color: #ffb9a8; text-decoration: underline; text-underline-offset: 3px; }
+
+#generar { display: flex; flex-wrap: wrap; gap: 10px; }
+#generar .campo { width: 150px; }
+#lotes { margin-top: 12px; }
+#lotes li { display: flex; gap: 18px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #fbf3e21f; }
+@media (max-width: 560px) {
+  #participantes li { grid-template-columns: 56px minmax(0, 1fr) auto; }
+  #participantes .quitar { grid-column: 2 / -1; justify-self: start; }
+  .ajustes > p { margin-left: 0; }
+}

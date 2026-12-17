@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Votación Lander</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0c0808">
+  <link rel="icon" href="/landerito.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&amp;family=Marcellus&amp;family=Sacramento&amp;display=swap">
+  <link rel="stylesheet" href="/estilos.css">
+</head>
+<body>
+  <header class="portada">
+    <div class="texto">
+      <p class="evento">Lander, fiesta de fin de año 2026</p>
+      <h1>Vota por la mejor pose</h1>
+      <p class="bajada" id="bajada">Mira las fotos y elige tu favorita. Tienes un solo voto y es anónimo.</p>
+      <a class="boton" href="#galeria">Ver las fotos</a>
+    </div>
+    <img class="landerito" src="/landerito.webp" width="1199" height="1312" alt="Landerito, el loro de Lander, posando de esmoquin en el escenario">
+  </header>
+
+  <main class="galeria" id="galeria">
+    <div class="cabecera">
+      <div>
+        <h2 id="titulo">La galería</h2>
+        <p id="estado" role="status">Cargando las fotos…</p>
+      </div>
+      <input class="campo" id="buscar" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" hidden>
+    </div>
+    <ul class="fotos" id="fotos"></ul>
+    <div class="vacio" id="vacio" hidden></div>
+  </main>
+
+  <dialog id="detalle" aria-labelledby="d-nombre">
+    <div class="marco"><div>
+      <img class="grande" id="d-foto" alt="">
+      <h2 id="d-nombre"></h2>
+      <p id="d-nota"></p>
+      <form id="d-form">
+        <p class="aviso" id="d-error" role="alert"></p>
+        <div class="acciones">
+          <button class="boton" id="d-votar">Votar</button>
+          <button class="boton linea" type="button" data-cerrar>Volver a las fotos</button>
+        </div>
+      </form>
+    </div></div>
+  </dialog>
+
+  <dialog id="gracias" aria-labelledby="g-titulo">
+    <div class="marco"><div>
+      <img src="/landerito.webp" alt="">
+      <h2 id="g-titulo"></h2>
+      <p>Que nunca te falten motivos para brindar. ¡Salud!</p>
+      <p class="firma">Con cariño, Landerito</p>
+      <div class="acciones"><button class="boton" data-cerrar>Listo</button></div>
+    </div></div>
+  </dialog>
+
+  <script type="module" src="/votar.js"></script>
+</body>
+</html>

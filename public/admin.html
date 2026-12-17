@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin, votación Lander</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/landerito.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&amp;family=Marcellus&amp;display=swap">
+  <link rel="stylesheet" href="/estilos.css">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+  <form id="login" hidden>
+    <img src="/landerito.webp" alt="">
+    <h1>Panel de la votación</h1>
+    <input type="text" name="username" autocomplete="username" value="admin" hidden>
+    <input class="campo" id="clave" type="password" autocomplete="current-password" placeholder="Clave" aria-label="Clave" required>
+    <p class="aviso" id="l-error" role="alert"></p>
+    <button class="boton">Entrar</button>
+  </form>
+
+  <div id="panel" hidden>
+    <header>
+      <h1>Panel de la votación</h1>
+      <nav><a class="boton linea" href="/" target="_blank">Ver la web</a><button class="boton linea" id="salir">Salir</button></nav>
+    </header>
+    <p class="aviso" id="error" role="alert"></p>
+
+    <section class="ajustes">
+      <label><input type="checkbox" role="switch" id="abierta"><span><b>Votación abierta</b>La gente puede votar.</span></label>
+      <label><input type="checkbox" role="switch" id="resultados"><span><b>Mostrar resultados</b>Se ven en la web al cerrar la votación.</span></label>
+      <p><b id="total">0</b> <span id="total-t">votos</span></p>
+    </section>
+
+    <section>
+      <h2>Subir fotos</h2>
+      <div class="origen">
+        <label class="boton camara">Sacar foto<input type="file" id="camara" accept="image/*" capture="environment"></label>
+        <label class="soltar" id="soltar">
+          <input type="file" id="archivos" accept="image/*" multiple>
+          <span class="en-pc"><b>Elige las fotos</b> o arrástralas aquí</span>
+          <span class="en-movil">Elegir de la galería</span>
+        </label>
+      </div>
+      <form id="cola" hidden>
+        <ul id="pendientes"></ul>
+        <button class="boton" id="subir">Subir</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Tarjetas con QR</h2>
+      <p class="nota">Cada tarjeta vale un voto. Mézclalas y repártelas al azar, sin anotar quién recibe cuál: así el voto es anónimo.</p>
+      <form id="generar">
+        <input class="campo" id="cantidad" type="number" min="1" max="1000" required placeholder="Cantidad" aria-label="Cantidad de tarjetas">
+        <button class="boton">Generar tarjetas</button>
+      </form>
+      <ul id="lotes"></ul>
+    </section>
+
+    <section>
+      <h2>Participantes</h2>
+      <p class="nota" id="oculto">Los votos de cada foto se ven al cerrar la votación, para que nadie deduzca quién votó a quién.</p>
+      <ul id="participantes"></ul>
+      <p id="sin-participantes" class="nota">Todavía no hay fotos. Sube la primera arriba.</p>
+    </section>
+
+    <section>
+      <h2>Reiniciar</h2>
+      <p class="nota">Pone los votos en cero y deja todas las tarjetas sin usar. Sirve para borrar las pruebas antes del evento.</p>
+      <button class="boton linea" id="reiniciar">Reiniciar votación</button>
+    </section>
+  </div>
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>

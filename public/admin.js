@@ -1,0 +1,202 @@
+const $ = (id) => document.getElementById(id);
+const crear = (etiqueta, props = {}, ...hijos) => {
+  const e = Object.assign(document.createElement(etiqueta), props);
+  e.append(...hijos);
+  return e;
+};
+const plural = (n) => (n === 1 ? '1 voto' : `${n} votos`);
+
+async function pedir(metodo, ruta, cuerpo) {
+  const r = await fetch('/api' + ruta, {
+    method: metodo,
+    headers: { 'content-type': 'application/json' },
+    body: cuerpo && JSON.stringify(cuerpo),
+  }).catch(() => { throw new Error('No hay conexión.'); });
+  const json = await r.json().catch(() => ({}));
+  if (r.status === 401 && ruta !== '/login') mostrar(false);
+  if (!r.ok) throw new Error(json.error ?? 'No se pudo conectar.');
+  return json;
+}
+
+function mostrar(dentro) {
+  $('login').hidden = dentro;
+  $('panel').hidden = !dentro;
+}
+
+// Ejecuta una acción, refresca el panel y muestra el error si falla
+async function accion(fn) {
+  $('error').textContent = '';
+  let fallo;
+  try { await fn(); } catch (e) { fallo = e.message; }
+  await refrescar(true);
+  if (fallo) {
+    $('error').textContent = fallo;
+    scrollTo({ top: 0 });
+  }
+}
+
+async function refrescar(forzar) {
+  let d;
+  try {
+    d = await pedir('GET', '/admin/panel');
+  } catch (e) {
+    if (!$('panel').hidden) $('error').textContent = e.message;
+    else if (e.message !== 'Inicia sesión.') $('l-error').textContent = e.message;
+    return;
+  }
+  // No repintar mientras alguien edita un nombre
+  if (!forzar && $('participantes').contains(document.activeElement)) return;
+  mostrar(true);
+  const conVotos = !d.ajustes.abierta;
+  const tarjetas = d.lotes.reduce((s, l) => s + l.total, 0);
+  const maximo = Math.max(1, ...d.participantes.map((p) => p.votos ?? 0));
+  $('abierta').checked = d.ajustes.abierta;
+  $('resultados').checked = d.ajustes.resultados;
+  $('total').textContent = d.usados;
+  $('total-t').textContent = tarjetas ? `de ${tarjetas} tarjetas ya votaron` : 'votos';
+  $('oculto').hidden = conVotos;
+  $('sin-participantes').hidden = d.participantes.length > 0;
+
+  $('participantes').replaceChildren(...d.participantes.map((p) => {
+    const nombre = crear('input', { className: 'campo', value: p.nombre, maxLength: 80, ariaLabel: 'Nombre' });
+    nombre.onchange = () => accion(() => pedir('PATCH', `/admin/participantes/${p.id}`, { nombre: nombre.value }));
+    nombre.onkeydown = (e) => { if (e.key === 'Enter') nombre.blur(); };
+    const relleno = crear('i');
+    relleno.style.width = `${(p.votos / maximo) * 100}%`;
+    const borrar = crear('button', { className: 'quitar', textContent: 'Borrar', ariaLabel: `Borrar a ${p.nombre}` });
+    borrar.onclick = () => {
+      const extra = p.votos === 0 ? '' : ' También se pierden los votos que tenga.';
+      if (confirm(`¿Borrar la foto de ${p.nombre}?${extra} No se puede deshacer.`)) {
+        accion(() => pedir('DELETE', `/admin/participantes/${p.id}`));
+      }
+    };
+    return crear('li', {},
+      crear('img', { src: `/api/fotos/${p.id}?m=1`, alt: '' }),
+      conVotos ? crear('div', {}, nombre, crear('div', { className: 'barra' }, relleno)) : nombre,
+      crear('span', { className: 'cuenta', textContent: conVotos ? plural(p.votos) : '' }),
+      borrar);
+  }));
+
+  $('lotes').replaceChildren(...d.lotes.map((l) => crear('li', {},
+    `Lote ${l.lote}: ${l.total === 1 ? '1 tarjeta' : `${l.total} tarjetas`}`,
+    crear('a', { className: 'boton linea', href: `/tarjetas?lote=${l.lote}`, target: '_blank', textContent: 'Imprimir' }))));
+}
+
+// ---------- sesión y ajustes ----------
+$('login').onsubmit = async (e) => {
+  e.preventDefault();
+  $('l-error').textContent = '';
+  try {
+    await pedir('POST', '/login', { clave: $('clave').value });
+    $('clave').value = '';
+    await refrescar(true);
+  } catch (err) { $('l-error').textContent = err.message; }
+};
+$('salir').onclick = () => accion(() => pedir('POST', '/logout'));
+for (const id of ['abierta', 'resultados']) {
+  $(id).onchange = () => {
+    const valor = $(id).checked;
+    accion(() => pedir('PATCH', '/admin/ajustes', { [id]: valor }));
+  };
+}
+$('generar').onsubmit = (e) => {
+  e.preventDefault();
+  const cantidad = Number($('cantidad').value);
+  $('cantidad').value = '';
+  accion(() => pedir('POST', '/admin/codigos', { cantidad }));
+};
+$('reiniciar').onclick = () => {
+  if (confirm('¿Poner todos los votos en cero? No se puede deshacer.')) {
+    accion(() => pedir('POST', '/admin/reiniciar', {}));
+  }
+};
+
+// ---------- subida ----------
+let cola = [];
+
+// Reduce en el navegador: carga rápido en el evento y entra en el límite de Vercel (4,5 MB)
+function reducir(mapa, lado, calidad) {
+  const k = Math.min(1, lado / Math.max(mapa.width, mapa.height));
+  const c = crear('canvas', { width: Math.round(mapa.width * k), height: Math.round(mapa.height * k) });
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; // los PNG con transparencia no quedan negros
+  x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(mapa, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', calidad).split(',')[1];
+}
+
+async function agregar(archivos) {
+  $('error').textContent = '';
+  const fallidas = [];
+  for (const a of archivos) {
+    try {
+      const mapa = await createImageBitmap(a, { imageOrientation: 'from-image' });
+      const item = { foto: reducir(mapa, 1500, 0.84), miniatura: reducir(mapa, 640, 0.78) };
+      mapa.close();
+      const deArchivo = a.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+      // "IMG 1234", "image" o lo que ponga el teléfono no son nombres de persona
+      item.nombre = matchMedia('(pointer: coarse)').matches || /\d|^(image|imagen|foto|photo)$/i.test(deArchivo) ? '' : deArchivo;
+      cola.push(item);
+    } catch { fallidas.push(a.name); }
+  }
+  pintarCola();
+  if (fallidas.length) {
+    $('error').textContent = `No se pudo leer: ${fallidas.join(', ')}. Usa JPG o PNG (el HEIC de iPhone no abre en todos los navegadores).`;
+    scrollTo({ top: 0 });
+  }
+}
+
+function pintarCola() {
+  $('cola').hidden = !cola.length;
+  $('subir').textContent = cola.length === 1 ? 'Subir foto' : `Subir ${cola.length} fotos`;
+  $('pendientes').replaceChildren(...cola.map((item) => {
+    const nombre = crear('input', {
+      className: 'campo', value: item.nombre, required: true, maxLength: 80,
+      placeholder: 'Nombre', ariaLabel: 'Nombre de la persona',
+    });
+    nombre.oninput = () => { item.nombre = nombre.value; };
+    const quitar = crear('button', { type: 'button', className: 'quitar', textContent: 'Quitar' });
+    quitar.onclick = () => { cola = cola.filter((x) => x !== item); pintarCola(); };
+    return crear('li', {}, crear('img', { src: 'data:image/jpeg;base64,' + item.miniatura, alt: '' }), nombre, quitar);
+  }));
+}
+
+for (const id of ['camara', 'archivos']) {
+  $(id).onchange = async (e) => {
+    const archivos = [...e.target.files];
+    e.target.value = '';
+    await agregar(archivos);
+    // Directo a escribir el nombre de la foto recién sacada
+    if (id === 'camara') $('pendientes').lastElementChild?.querySelector('input').focus();
+  };
+}
+const zona = $('soltar');
+zona.ondragover = (e) => { e.preventDefault(); zona.classList.add('encima'); };
+zona.ondragleave = () => zona.classList.remove('encima');
+zona.ondrop = (e) => {
+  e.preventDefault();
+  zona.classList.remove('encima');
+  agregar([...e.dataTransfer.files]);
+};
+
+$('cola').onsubmit = (e) => {
+  e.preventDefault();
+  accion(async () => {
+    $('subir').disabled = true;
+    try {
+      // De a una: si algo falla, las que faltan siguen en la cola
+      while (cola.length) {
+        $('subir').textContent = `Subiendo, quedan ${cola.length}…`;
+        await pedir('POST', '/admin/participantes', cola[0]);
+        cola.shift();
+      }
+    } finally {
+      $('subir').disabled = false;
+      pintarCola();
+    }
+  });
+};
+
+mostrar(false);
+refrescar(true);
+setInterval(() => { if (!document.hidden && !$('panel').hidden) refrescar(); }, 10000);
