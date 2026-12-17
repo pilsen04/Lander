@@ -2,7 +2,6 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 process.env.ADMIN_PASSWORD = 'clave-de-prueba';
-process.env.SESSION_SECRET = 'secreto-de-prueba';
 process.env.DATOS = 'memory://';
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? ''; // vacío = PGlite en memoria
 
@@ -88,7 +87,7 @@ test('la base no guarda nada que una el QR con lo votado', async () => {
   const columnas = await q(`SELECT table_name || '.' || column_name AS c FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name <> 'participantes' ORDER BY 1`);
   assert.deepEqual(columnas.map((x) => x.c), [
-    'ajustes.abierta', 'ajustes.id', 'ajustes.resultados',
+    'ajustes.abierta', 'ajustes.id', 'ajustes.resultados', 'ajustes.secreto',
     'codigos.codigo', 'codigos.lote', 'codigos.usado', 'intentos.creado', 'intentos.ip',
   ]);
 });

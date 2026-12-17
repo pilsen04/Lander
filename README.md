@@ -5,8 +5,7 @@ Galería de fotos con voto anónimo: un QR personal, un voto. `/` es la web púb
 ## Local
 
 1. `npm install`
-2. Copiar `.env.example` a `.env` y completar `ADMIN_PASSWORD` y `SESSION_SECRET`
-3. `npm run dev` y abrir http://localhost:3100
+2. `npm run dev` y abrir http://localhost:3100
 
 Sin `DATABASE_URL` usa una base embebida en `.datos`. Pruebas: `npm test`.
 
@@ -14,8 +13,9 @@ Sin `DATABASE_URL` usa una base embebida en `.datos`. Pruebas: `npm test`.
 
 1. Importar el repositorio en Vercel.
 2. Storage, Neon (Postgres): crea `DATABASE_URL` sola.
-3. Settings, Environment Variables: `ADMIN_PASSWORD` y `SESSION_SECRET`.
-4. Desplegar. Las tablas se crean solas y las fotos se guardan en la misma base.
+3. Volver a desplegar. Las tablas se crean solas y las fotos se guardan en la misma base.
+
+La clave del panel está cifrada en `api/index.js`. Para usar otra, cargar `ADMIN_PASSWORD` en Vercel.
 
 ## QR y anonimato
 

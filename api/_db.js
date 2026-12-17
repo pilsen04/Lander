@@ -21,21 +21,25 @@ CREATE TABLE IF NOT EXISTS ajustes (
   abierta boolean NOT NULL DEFAULT false,
   resultados boolean NOT NULL DEFAULT false
 );
+-- Firma la sesión del admin; se crea sola, distinta en cada base
+ALTER TABLE ajustes ADD COLUMN IF NOT EXISTS secreto text NOT NULL
+  DEFAULT gen_random_uuid()::text || gen_random_uuid()::text;
 INSERT INTO ajustes (id) VALUES (1) ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS intentos (ip text NOT NULL, creado timestamptz NOT NULL DEFAULT now());
 `;
 
 let conexion;
+const URL_BASE = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 
 async function conectar() {
-  if (process.env.DATABASE_URL) {
+  if (URL_BASE) {
     const { default: pg } = await import('pg');
-    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+    const pool = new pg.Pool({ connectionString: URL_BASE, max: 5 });
     pool.on('error', (e) => console.error('Postgres:', e.message));
     await pool.query(ESQUEMA);
     return pool;
   }
-  if (process.env.VERCEL) throw new Error('Falta DATABASE_URL en Vercel');
+  if (process.env.VERCEL) throw Object.assign(new Error('Falta DATABASE_URL'), { aviso: 'Falta conectar la base de datos en Vercel.' });
   const paquete = '@electric-sql/pglite'; // en variable para que Vercel no lo empaquete
   const { PGlite } = await import(paquete);
   const db = new PGlite(process.env.DATOS ?? '.datos');

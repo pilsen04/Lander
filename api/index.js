@@ -3,7 +3,9 @@ import express from 'express';
 import { q, transaccion } from './_db.js';
 
 const PROD = !!process.env.VERCEL;
-const { ADMIN_PASSWORD, SESSION_SECRET } = process.env;
+// Clave del panel cifrada (sal:scrypt). ADMIN_PASSWORD, si existe, la reemplaza.
+const CLAVE = 'ed8bfd8ccb5c0b2fb15bc69e5bde95d6:0f016553fcf925c06675b4ecee94df72dc8c5a894ff12fad05bcf23daa3dc1c3';
+let secreto;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 const app = express();
@@ -11,8 +13,13 @@ export default app;
 app.disable('x-powered-by');
 
 // ---------- utilidades ----------
-const hmac = (t) => crypto.createHmac('sha256', SESSION_SECRET).update(t).digest('base64url');
+const hmac = (t) => crypto.createHmac('sha256', secreto).update(t).digest('base64url');
 const iguales = (a, b) => crypto.timingSafeEqual(Buffer.from(hmac(a)), Buffer.from(hmac(b)));
+function claveCorrecta(clave) {
+  if (process.env.ADMIN_PASSWORD) return iguales(clave, process.env.ADMIN_PASSWORD);
+  const [sal, hash] = CLAVE.split(':');
+  return crypto.timingSafeEqual(crypto.scryptSync(clave, sal, 32), Buffer.from(hash, 'hex'));
+}
 const ipDe = (req) => (PROD && req.headers['x-real-ip']) || req.socket.remoteAddress || '';
 const cookie = (req, n) =>
   (req.headers.cookie ?? '').split('; ').find((c) => c.startsWith(n + '='))?.slice(n.length + 1);
@@ -21,10 +28,8 @@ const ponerCookie = (res, n, v, dias, sameSite) =>
 const texto = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const error = (res, estado, mensaje, codigo) => res.status(estado).json({ error: mensaje, codigo });
 
-app.use((req, res, next) => {
-  if (!ADMIN_PASSWORD || !SESSION_SECRET) {
-    return error(res, 500, 'Faltan ADMIN_PASSWORD o SESSION_SECRET en el servidor.');
-  }
+app.use(async (req, res, next) => {
+  secreto ??= (await q('SELECT secreto FROM ajustes'))[0].secreto;
   res.set('Cache-Control', 'no-store');
   next();
 });
@@ -94,7 +99,7 @@ app.post('/api/login', async (req, res) => {
   await q("DELETE FROM intentos WHERE creado < now() - interval '15 minutes'");
   const [{ n }] = await q('SELECT count(*)::int AS n FROM intentos WHERE ip = $1', [ip]);
   if (n >= 10) return error(res, 429, 'Demasiados intentos. Espera 15 minutos.');
-  if (!iguales(texto(req.body?.clave, 200), ADMIN_PASSWORD)) {
+  if (!claveCorrecta(texto(req.body?.clave, 200))) {
     await q('INSERT INTO intentos (ip) VALUES ($1)', [ip]);
     return error(res, 401, 'Clave incorrecta.');
   }
@@ -211,5 +216,5 @@ app.use((e, req, res, next) => {
   if (e.type === 'entity.too.large') return error(res, 413, 'La imagen pesa demasiado.');
   if (e.status === 400) return error(res, 400, 'Pedido inválido.');
   console.error(e);
-  error(res, 500, 'Algo falló en el servidor. Intenta de nuevo.');
+  error(res, 500, e.aviso ?? 'Algo falló en el servidor. Intenta de nuevo.');
 });
