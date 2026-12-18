@@ -97,6 +97,15 @@ async function refrescar(forzar) {
     return grupo.length ? [crear('h3', { textContent: titulo }), ...grupo.map((p) => fila(p, maximo))] : [];
   }));
 
+  const { abierta, resultados } = d.ajustes;
+  $('resultados-t').textContent = !resultados ? 'Nadie ve los votos en la web.'
+    : abierta ? 'Saldrán en la web cuando cierres la votación.' : 'Todos ven los votos en la web.';
+  $('detalle-nota').textContent = abierta ? 'Se ve al cerrar la votación.'
+    : d.detalle.length ? 'Solo lo ves tú. Los números no indican quién es ni el orden en que votó.' : 'Todavía no hay votos.';
+  $('detalle').hidden = !d.detalle?.length;
+  $('detalle').tBodies[0].replaceChildren(...(d.detalle ?? []).map((v, i) => crear('tr', {},
+    ...[`Votante ${i + 1}`, v.ella ?? 'Sin voto', v.el ?? 'Sin voto'].map((textContent) => crear('td', { textContent })))));
+
   $('lotes').replaceChildren(...d.lotes.map((l) => {
     const cuantas = l.total === 1 ? '1 tarjeta' : `${l.total} tarjetas`;
     const eliminar = crear('button', { className: 'quitar', textContent: 'Eliminar', ariaLabel: `Eliminar el lote ${l.lote}` });

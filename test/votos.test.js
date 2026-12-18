@@ -94,6 +94,19 @@ test('no se pierden votos simultáneos de personas distintas', async () => {
   assert.equal((await pedir('GET', '/galeria')).json.participantes[0].votos, 12);
 });
 
+test('el admin ve el detalle anónimo, solo con la votación cerrada', async () => {
+  const { detalle } = await panel();
+  assert.equal(detalle.length, 12);
+  assert.equal(detalle.filter((v) => v.ella === 'Ana' && v.el === 'Beto').length, 1); // un mismo votante, los dos votos
+  assert.equal(detalle.filter((v) => v.ella === null && v.el === 'Beto').length, 11);
+  assert.deepEqual(Object.keys(detalle[0]).sort(), ['el', 'ella']);
+  const { q } = await import('../api/_db.js');
+  for (const { votante } of await q('SELECT votante FROM papeletas')) assert.ok(!codigos.includes(votante));
+  await ajustar({ abierta: true });
+  assert.equal((await panel()).detalle, null);
+  await ajustar({ abierta: false });
+});
+
 test('la base no guarda nada que una el QR con lo votado', async () => {
   const { q } = await import('../api/_db.js');
   const columnas = await q(`SELECT table_name || '.' || column_name AS c FROM information_schema.columns
@@ -101,6 +114,7 @@ test('la base no guarda nada que una el QR con lo votado', async () => {
   assert.deepEqual(columnas.map((x) => x.c), [
     'ajustes.abierta', 'ajustes.id', 'ajustes.resultados', 'ajustes.secreto', 'ajustes.subida',
     'codigos.codigo', 'codigos.lote', 'codigos.usado_f', 'codigos.usado_m', 'intentos.creado', 'intentos.ip',
+    'papeletas.f', 'papeletas.m', 'papeletas.votante',
     'recuerdos.creado', 'recuerdos.foto', 'recuerdos.id', 'recuerdos.miniatura',
   ]);
 });
@@ -109,6 +123,7 @@ test('reiniciar deja todo en cero y los QR sirven de nuevo', async () => {
   assert.equal((await pedir('POST', '/admin/reiniciar', {}, admin)).estado, 200);
   const p = await panel();
   assert.equal(p.usados, 0);
+  assert.equal(p.detalle.length, 0);
   assert.equal(await votosDe(beto), 0);
 });
 

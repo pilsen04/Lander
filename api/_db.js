@@ -9,8 +9,7 @@ CREATE TABLE IF NOT EXISTS participantes (
   votos int NOT NULL DEFAULT 0,
   creado timestamptz NOT NULL DEFAULT now()
 );
--- Voto anónimo: el QR solo recuerda si se usó y la foto solo suma un contador.
--- No agregar hora, IP ni ninguna columna que una las dos cosas.
+-- Voto anónimo: aquí solo queda si el QR se usó, nunca a quién votó.
 CREATE TABLE IF NOT EXISTS codigos (
   codigo text PRIMARY KEY,
   lote int NOT NULL
@@ -31,6 +30,13 @@ CREATE TABLE IF NOT EXISTS ajustes (
   id int PRIMARY KEY CHECK (id = 1),
   abierta boolean NOT NULL DEFAULT false,
   resultados boolean NOT NULL DEFAULT false
+);
+-- Detalle para el admin: "Votante 1 votó a Ana y a Beto". El votante es un código cifrado
+-- e irreconocible, no el del QR. No agregar hora, IP ni orden de llegada: delatarían a la persona.
+CREATE TABLE IF NOT EXISTS papeletas (
+  votante text PRIMARY KEY,
+  m uuid REFERENCES participantes(id) ON DELETE SET NULL,
+  f uuid REFERENCES participantes(id) ON DELETE SET NULL
 );
 -- Galería libre de la fiesta: no guarda quién subió cada foto
 CREATE TABLE IF NOT EXISTS recuerdos (

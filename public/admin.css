@@ -56,6 +56,9 @@ ul { list-style: none; }
 .sexo input:focus-visible + span { outline: 3px solid var(--oro-fuerte); outline-offset: -3px; }
 #pendientes .sexo { display: flex; margin-top: 8px; }
 #lotes div { display: flex; gap: 10px; align-items: center; }
+#detalle { width: 100%; border-collapse: collapse; }
+#detalle th, #detalle td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid #fbf3e21f; overflow-wrap: anywhere; }
+#detalle th { color: var(--oro-fuerte); font-weight: 600; }
 #generar { display: flex; flex-wrap: wrap; gap: 10px; }
 #generar .campo { width: 150px; }
 #lotes { margin-top: 12px; }

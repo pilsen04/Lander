@@ -31,7 +31,7 @@
 
     <section class="ajustes">
       <label><input type="checkbox" role="switch" id="abierta"><span><b>Votación abierta</b>La gente puede votar.</span></label>
-      <label><input type="checkbox" role="switch" id="resultados"><span><b>Mostrar resultados</b>Se ven en la web al cerrar la votación.</span></label>
+      <label><input type="checkbox" role="switch" id="resultados"><span><b>Mostrar resultados</b><span id="resultados-t"></span></span></label>
       <p><b id="total">0</b> <span id="total-t">votos</span></p>
     </section>
 
@@ -66,6 +66,15 @@
       <p class="nota" id="oculto">Los votos de cada foto se ven al cerrar la votación, para que nadie deduzca quién votó a quién. Para cambiar a alguien de categoría también hay que cerrarla.</p>
       <ul id="participantes"></ul>
       <p id="sin-participantes" class="nota">Todavía no hay fotos. Sube la primera arriba.</p>
+    </section>
+
+    <section>
+      <h2>Detalle de votos</h2>
+      <p class="nota" id="detalle-nota"></p>
+      <table id="detalle" hidden>
+        <thead><tr><th>Votante</th><th>Ellas</th><th>Ellos</th></tr></thead>
+        <tbody></tbody>
+      </table>
     </section>
 
     <section>

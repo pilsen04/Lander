@@ -21,7 +21,8 @@ La clave del panel está cifrada en `api/index.js`. Para usar otra, cargar `ADMI
 
 - En el panel se generan las tarjetas y se imprimen **desde la web publicada** (el QR lleva la dirección desde donde se imprime).
 - Cada QR abre `/#v=CODIGO` y vale un voto por categoría, en cualquier teléfono.
-- La base guarda por un lado en qué categorías se usó cada QR y por otro un contador por foto. No hay hora, IP ni dato que los una.
-- Con la votación abierta nadie ve conteos por foto, ni el admin.
+- La base no guarda hora, IP ni orden de los votos.
+- El admin ve, con la votación cerrada, el detalle "Votante 1: Ana y Beto". El votante se guarda cifrado a partir del código del QR; solo alguien con acceso a la base y a la tarjeta de una persona podría recalcularlo.
+- Con la votación abierta nadie ve conteos ni detalle, ni el admin.
 - Para que sea anónimo de verdad, repartir las tarjetas al azar y sin lista.
 - Después de las pruebas, usar "Reiniciar votación".

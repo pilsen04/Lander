@@ -91,7 +91,7 @@ app.post('/api/recuerdos', async (req, res) => {
   res.status(201).json(r);
 });
 
-// El código viene del QR personal. Nunca se guarda ni se registra junto a lo votado.
+// El código viene del QR personal. Nunca se guarda junto a lo votado: la papeleta lleva un cifrado.
 app.post('/api/estado', async (req, res) => {
   const [c] = await q('SELECT usado_m AS m, usado_f AS f FROM codigos WHERE codigo = $1', [texto(req.body?.codigo, 20)]);
   res.json({ valido: !!c, voto: c ?? { m: false, f: false } });
@@ -120,6 +120,9 @@ app.post('/api/votar', async (req, res) => {
       const [sumado] = await tx(
         'UPDATE participantes SET votos = votos + 1 WHERE id = $1 AND sexo = $2 RETURNING id', [participante, p.sexo]);
       if (!sumado) throw no(404, 'Esa foto ya no está en la galería. Elige otra.'); // se deshace todo
+      const s = p.sexo === 'm' ? 'm' : 'f';
+      await tx(`INSERT INTO papeletas (votante, ${s}) VALUES ($1, $2)
+                ON CONFLICT (votante) DO UPDATE SET ${s} = EXCLUDED.${s}`, [hmac('papeleta' + codigo), participante]);
     });
   } catch (e) {
     if (e.rechazo) return error(res, e.rechazo, e.message, e.motivo);
@@ -157,12 +160,15 @@ app.use('/api/admin', (req, res, next) => (esAdmin(req) ? next() : error(res, 40
 
 app.get('/api/admin/panel', async (req, res) => {
   const [ajustes] = await q('SELECT abierta, resultados, subida FROM ajustes');
-  const [participantes, lotes, [{ usados }]] = await Promise.all([
+  const [participantes, lotes, [{ usados }], detalle] = await Promise.all([
     lista(!ajustes.abierta),
     q('SELECT lote, count(*)::int AS total FROM codigos GROUP BY lote ORDER BY lote DESC'),
     q('SELECT count(*)::int AS usados FROM codigos WHERE usado_m OR usado_f'),
+    // Ordenado por el cifrado: el número de votante no dice quién votó antes
+    ajustes.abierta ? null : q(`SELECT f.nombre AS ella, m.nombre AS el FROM papeletas p
+      LEFT JOIN participantes f ON f.id = p.f LEFT JOIN participantes m ON m.id = p.m ORDER BY p.votante`),
   ]);
-  res.json({ ajustes, participantes, lotes, usados });
+  res.json({ ajustes, participantes, lotes, usados, detalle });
 });
 
 app.patch('/api/admin/ajustes', async (req, res) => {
@@ -262,6 +268,7 @@ app.post('/api/admin/reiniciar', async (req, res) => {
     const [a] = await tx('SELECT abierta FROM ajustes');
     if (a.abierta) return false;
     await tx('UPDATE participantes SET votos = 0');
+    await tx('DELETE FROM papeletas');
     await tx('UPDATE codigos SET usado_m = false, usado_f = false');
     return true;
   });
