@@ -26,6 +26,10 @@ const cookie = (req, n) =>
 const ponerCookie = (res, n, v, dias, sameSite) =>
   res.cookie(n, v, { httpOnly: true, secure: PROD, sameSite, maxAge: dias * 864e5, path: '/' });
 const texto = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+// Las listas las guarda unos segundos el CDN (aguanta a toda la fiesta), nunca el navegador
+const cacheCorta = (res) => res.set({
+  'Cache-Control': 'no-cache', 'CDN-Cache-Control': 'max-age=5, stale-while-revalidate=10',
+});
 const error = (res, estado, mensaje, codigo) => res.status(estado).json({ error: mensaje, codigo });
 
 app.use(async (req, res, next) => {
@@ -48,7 +52,7 @@ async function lista(conVotos) {
 app.get('/api/galeria', async (req, res) => {
   const [a] = await q('SELECT abierta, resultados FROM ajustes');
   const resultados = a.resultados && !a.abierta;
-  res.set('Cache-Control', 'public, max-age=0, s-maxage=5, stale-while-revalidate=10');
+  cacheCorta(res);
   const participantes = (await lista(resultados)).filter((p) => p.sexo);
   res.json({ abierta: a.abierta, resultados, participantes });
 });
@@ -71,7 +75,7 @@ const TOPE_RECUERDOS = 350 * 1024 * 1024; // el plan gratis de Neon da 512 MB
 app.get('/api/recuerdos', async (req, res) => {
   const [a] = await q('SELECT subida FROM ajustes');
   const filas = await q('SELECT id FROM recuerdos ORDER BY creado DESC, id');
-  res.set('Cache-Control', 'public, max-age=0, s-maxage=5, stale-while-revalidate=10');
+  cacheCorta(res);
   res.json({ subida: a.subida, fotos: filas.map((f) => f.id) });
 });
 app.get('/api/recuerdos/:id', servirFoto('recuerdos'));
@@ -110,7 +114,7 @@ app.post('/api/votar', async (req, res) => {
         `UPDATE codigos SET ${columna} = true WHERE codigo = $1 AND NOT ${columna} RETURNING codigo`, [codigo]);
       if (!c) {
         const [existe] = await tx('SELECT 1 FROM codigos WHERE codigo = $1', [codigo]);
-        throw existe ? no(409, `Con esta tarjeta ya se votó en ${p.sexo === 'm' ? 'varones' : 'damas'}.`, 'usado')
+        throw existe ? no(409, `Con esta tarjeta ya se votó por ${p.sexo === 'm' ? 'ellos' : 'ellas'}.`, 'usado')
           : no(403, 'Escanea el QR de tu tarjeta para votar.', 'invalido');
       }
       const [sumado] = await tx(
@@ -144,13 +148,12 @@ app.post('/api/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-app.use('/api/admin', (req, res, next) => {
+function esAdmin(req) {
   const [vence, firma] = (cookie(req, 'admin') ?? '').split('.');
-  if (!firma || !(Number(vence) > Date.now()) || !iguales(firma, hmac('admin' + vence))) {
-    return error(res, 401, 'Inicia sesión.');
-  }
-  next();
-});
+  return !!firma && Number(vence) > Date.now() && iguales(firma, hmac('admin' + vence));
+}
+app.get('/api/sesion', (req, res) => res.json({ admin: esAdmin(req) }));
+app.use('/api/admin', (req, res, next) => (esAdmin(req) ? next() : error(res, 401, 'Inicia sesión.')));
 
 app.get('/api/admin/panel', async (req, res) => {
   const [ajustes] = await q('SELECT abierta, resultados, subida FROM ajustes');

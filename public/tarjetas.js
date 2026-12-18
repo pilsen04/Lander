@@ -41,7 +41,7 @@ if (!r?.ok) {
       crear('div', { className: 'tarjeta' },
         crear('h2', { textContent: 'Vota por el mejor outfit de la noche' }),
         dibujarQR(`${location.origin}/#v=${c}`),
-        crear('p', { textContent: 'Escanea y elige un varón y una dama. Tu voto es anónimo.' }),
+        crear('p', { textContent: 'Escanea y vota por uno de ellos y una de ellas. Es anónimo.' }),
         crear('p', { className: 'firma', textContent: 'Con cariño, Landerito' })))));
   }
   $('imprimir').hidden = !codigos.length;

@@ -71,14 +71,12 @@ button, input { font: inherit; color: inherit; }
 .categorias { display: grid; grid-template-columns: repeat(2, minmax(0, 360px)); gap: 28px; justify-content: center; }
 .categoria { color: inherit; text-decoration: none; }
 .categoria .marco, .categoria .marco > span { display: block; position: relative; overflow: hidden; }
-.categoria img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 10%; transition: transform .35s; }
+.categoria .marco > span { background: linear-gradient(#1a2c4d, var(--noche) 78%); }
+.categoria img { width: 100%; height: auto; transition: transform .35s; }
 .categoria:hover img { transform: scale(1.03); }
-.rotulo {
-  position: absolute; inset: auto 0 0; padding: 72px 14px 22px; text-align: center;
-  background: linear-gradient(#0000, #0c0808e6 62%);
-}
-.rotulo strong { display: block; font: 400 clamp(26px, 4vw, 40px)/1.1 var(--titulo); color: var(--oro-fuerte); }
-.rotulo small { font-size: 15px; }
+.rotulo { display: block; position: relative; padding: 14px 12px 22px; text-align: center; background: var(--noche); border-top: 2px solid var(--oro); }
+.rotulo strong { display: block; font: 400 clamp(38px, 6vw, 64px)/1.1 "Lobster", var(--firma); color: var(--oro-fuerte); }
+.rotulo small { display: block; font-size: 15px; margin-top: 6px; }
 .pestanas { display: flex; gap: 8px; margin-bottom: 26px; }
 .pestanas a {
   flex: 0 1 auto; min-height: 46px; padding: 10px 20px; border-radius: 6px; text-decoration: none; color: inherit;
@@ -137,7 +135,7 @@ dialog .acciones { display: grid; gap: 10px; margin-top: 18px; }
   .portada .bajada { margin: 12px auto 20px; font-size: 18px; }
   .portada .boton { width: 100%; }
   .categorias { gap: 12px; }
-  .rotulo { padding: 56px 8px 18px; }
+  .rotulo { padding: 10px 8px 18px; }
   .pestanas a { flex: 1; padding-inline: 8px; }
   .fotos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
   .foto strong { font-size: 18px; }

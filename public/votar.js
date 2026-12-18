@@ -28,7 +28,7 @@ async function pedir(ruta, cuerpo) {
 let galeria = { participantes: [] };
 // Por categoría: m = varones, f = damas
 const CATEGORIAS = { '#varones': 'm', '#damas': 'f' };
-const NOMBRE = { m: 'Varones', f: 'Damas' };
+const NOMBRE = { m: 'Ellos', f: 'Ellas' };
 let tarjeta = { valido: false, voto: { m: false, f: false } };
 let sexo = null; // categoría en pantalla; null = inicio
 let elegida = null;
@@ -40,7 +40,7 @@ function pintarInicio() {
   const { participantes, abierta, resultados } = galeria;
   const { valido, voto } = tarjeta;
   $('bajada').textContent = resultados ? 'Ya están los resultados de la votación.'
-    : abierta ? 'Elige un varón y una dama. Tu voto es anónimo.'
+    : abierta ? 'Vota por uno de ellos y por una de ellas. Tu voto es anónimo.'
     : 'Mira las fotos y ve pensando en tus favoritos.';
   $('aviso').textContent = resultados ? 'Toca una categoría para ver los resultados.'
     : valido && voto.m && voto.f ? 'Ya votaste en las dos categorías. ¡Gracias!'
@@ -65,7 +65,7 @@ function pintar() {
   const maximo = resultados ? Math.max(0, ...personas.map((p) => p.votos)) : 0;
   for (const s of ['m', 'f']) $(`p-${s}`).setAttribute('aria-current', s === sexo ? 'page' : 'false');
 
-  $('titulo').textContent = resultados ? `Resultados de ${NOMBRE[sexo].toLowerCase()}` : NOMBRE[sexo];
+  $('titulo').textContent = resultados ? `Resultados: ${NOMBRE[sexo]}` : NOMBRE[sexo];
   $('estado').textContent = !total ? ''
     : resultados ? 'Ordenados de más a menos votos.'
     : tarjeta.voto[sexo] ? 'Tu voto en esta categoría ya está registrado. ¡Gracias!'
@@ -114,7 +114,7 @@ function abrir(p) {
   $('d-foto').alt = `Foto de ${p.nombre}`;
   $('d-nombre').textContent = p.nombre;
   $('d-nota').textContent = galeria.resultados ? contar(p.votos)
-    : tarjeta.voto[p.sexo] ? `Ya usaste tu voto de ${NOMBRE[p.sexo].toLowerCase()}.`
+    : tarjeta.voto[p.sexo] ? `Ya usaste tu voto para ${NOMBRE[p.sexo].toLowerCase()}.`
     : !galeria.abierta ? 'La votación está cerrada.'
     : !tarjeta.valido ? SIN_QR : 'Tu voto es anónimo y no se puede cambiar.';
   $('d-votar').hidden = !puede;
@@ -136,7 +136,7 @@ $('d-form').onsubmit = async (e) => {
     $('g-titulo').textContent = `Votaste por ${p.nombre}`;
     const falta = otra(p.sexo);
     $('g-otra').hidden = tarjeta.voto[falta] || !galeria.participantes.some((x) => x.sexo === falta);
-    $('g-otra').textContent = `Ahora vota en ${NOMBRE[falta].toLowerCase()}`;
+    $('g-otra').textContent = `Ahora vota por ${NOMBRE[falta].toLowerCase()}`;
     $('g-otra').onclick = () => {
       $('gracias').close();
       location.hash = falta === 'm' ? '#varones' : '#damas';

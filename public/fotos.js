@@ -2,9 +2,10 @@ import { preparar } from './imagen.js';
 
 const $ = (id) => document.getElementById(id);
 const POR_PAGINA = 60;
-const esAdmin = new URLSearchParams(location.search).has('admin'); // solo muestra el botón: el permiso lo revisa el servidor
+let esAdmin = false; // solo muestra los botones: el permiso lo revisa el servidor
 let fotos = [];
 let propias = []; // recién subidas: la lista del servidor puede tardar unos segundos en traerlas
+const borradas = new Set(); // lo mismo al borrar
 let limite = POR_PAGINA;
 let actual = null;
 
@@ -19,7 +20,7 @@ async function pedir(metodo, ruta, cuerpo) {
 
 let pintado = '';
 function pintar() {
-  const todas = [...new Set([...propias, ...fotos])];
+  const todas = [...new Set([...propias, ...fotos])].filter((id) => !borradas.has(id));
   const visibles = todas.slice(0, limite);
   $('vacio').hidden = todas.length > 0;
   $('mas').hidden = todas.length <= limite;
@@ -40,6 +41,14 @@ function pintar() {
     };
     const li = document.createElement('li');
     li.append(b);
+    if (esAdmin) {
+      const x = document.createElement('button');
+      x.className = 'borrar';
+      x.textContent = 'Borrar';
+      x.setAttribute('aria-label', `Borrar la foto ${i + 1}`);
+      x.onclick = () => borrar(id);
+      li.append(x);
+    }
     return li;
   }));
 }
@@ -89,17 +98,22 @@ for (const id of ['camara', 'archivos']) {
 $('mas').onclick = () => { limite += POR_PAGINA; pintar(); };
 $('d-cerrar').onclick = () => $('detalle').close();
 $('detalle').onclick = (e) => { if (e.target === $('detalle')) $('detalle').close(); };
-$('d-borrar').hidden = !esAdmin;
-$('d-borrar').onclick = async () => {
+async function borrar(id) {
   if (!confirm('¿Borrar esta foto de la galería? No se puede deshacer.')) return;
   try {
-    await pedir('DELETE', `/admin/recuerdos/${actual}`);
-    fotos = fotos.filter((id) => id !== actual);
-    propias = propias.filter((id) => id !== actual);
+    await pedir('DELETE', `/admin/recuerdos/${id}`);
+    borradas.add(id);
     pintar();
   } catch (e) { $('error').textContent = e.message; }
   $('detalle').close();
-};
+}
+$('d-borrar').onclick = () => borrar(actual);
 
 cargar();
+pedir('GET', '/sesion').then((s) => {
+  esAdmin = s.admin;
+  $('d-borrar').hidden = !esAdmin;
+  pintado = '';
+  if (esAdmin) pintar();
+}).catch(() => {});
 setInterval(() => { if (!document.hidden && !$('detalle').open) cargar(); }, 20000);

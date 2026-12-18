@@ -23,6 +23,8 @@
   .consejo { display: block; font-size: 15px; color: var(--suave); }
 }
 .mosaico { list-style: none; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.mosaico li { position: relative; }
+.mosaico .borrar { position: absolute; right: 0; bottom: 0; width: auto; min-height: 44px; padding: 0 14px; border-radius: 6px 0 6px 0; background: #0c0808d9; color: #ffb9a8; }
 .mosaico button { display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--azul-claro); cursor: pointer; }
 .mosaico img { width: 100%; aspect-ratio: 1; object-fit: cover; }
 #mas { display: flex; margin: 24px auto 0; }

@@ -39,6 +39,8 @@ const panel = async () => (await pedir('GET', '/admin/panel', null, admin)).json
 const votosDe = async (id) => (await panel()).participantes.find((p) => p.id === id).votos;
 
 test('el panel exige sesión', async () => {
+  assert.equal((await pedir('GET', '/sesion')).json.admin, false);
+  assert.equal((await pedir('GET', '/sesion', null, admin)).json.admin, true);
   assert.equal((await pedir('GET', '/admin/panel')).estado, 401);
   assert.equal((await pedir('GET', '/admin/panel', null, 'admin=9999999999999.falsa')).estado, 401);
   assert.equal((await pedir('POST', '/login', { clave: 'otra' })).estado, 401);
