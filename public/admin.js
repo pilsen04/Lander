@@ -62,7 +62,7 @@ async function refrescar(forzar) {
   const conVotos = !d.ajustes.abierta;
   const tarjetas = d.lotes.reduce((s, l) => s + l.total, 0);
   $('abierta').checked = d.ajustes.abierta;
-  $('resultados').checked = d.ajustes.resultados;
+  $('resultados').checked = d.ajustes.resultados && !d.ajustes.abierta;
   $('subida').checked = d.ajustes.subida;
   $('total').textContent = d.usados;
   $('total-t').textContent = tarjetas ? `de ${tarjetas} tarjetas ya votaron` : 'votos';
@@ -98,8 +98,8 @@ async function refrescar(forzar) {
   }));
 
   const { abierta, resultados } = d.ajustes;
-  $('resultados-t').textContent = !resultados ? 'Nadie ve los votos en la web.'
-    : abierta ? 'Saldrán en la web cuando cierres la votación.' : 'Todos ven los votos en la web.';
+  $('resultados-t').textContent = abierta ? 'Cierra la votación y muestra a los ganadores.'
+    : resultados ? 'Todos ven a los ganadores en la web.' : 'Muestra a los ganadores en la web.';
   $('detalle-nota').textContent = abierta ? 'Se ve al cerrar la votación.'
     : d.detalle.length ? 'Solo lo ves tú. Los números no indican quién es ni el orden en que votó.' : 'Todavía no hay votos.';
   $('detalle').hidden = !d.detalle?.length;
@@ -134,6 +134,11 @@ $('salir').onclick = () => accion(() => pedir('POST', '/logout'));
 for (const id of ['abierta', 'resultados', 'subida']) {
   $(id).onchange = () => {
     const valor = $(id).checked;
+    if (id === 'resultados' && valor && $('abierta').checked
+      && !confirm('Se cierra la votación y todos ven a los ganadores en la web. ¿Seguir?')) {
+      $(id).checked = false;
+      return;
+    }
     accion(() => pedir('PATCH', '/admin/ajustes', { [id]: valor }));
   };
 }

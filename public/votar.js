@@ -39,18 +39,44 @@ const SIN_QR = 'Para votar, escanea el QR de tu tarjeta.';
 function pintarInicio() {
   const { participantes, abierta, resultados } = galeria;
   const { valido, voto } = tarjeta;
-  $('bajada').textContent = resultados ? 'Ya están los resultados de la votación.'
+  $('bajada').textContent = resultados ? 'Ya tenemos a los ganadores de la noche.'
     : abierta ? 'Vota por uno de ellos y por una de ellas. Tu voto es anónimo.'
     : 'Mira las fotos y ve pensando en tus favoritos.';
-  $('aviso').textContent = resultados ? 'Toca una categoría para ver los resultados.'
+  $('aviso').textContent = resultados ? 'La votación terminó. Toca una categoría para ver quién ganó.'
     : valido && voto.m && voto.f ? 'Ya votaste en las dos categorías. ¡Gracias!'
     : !abierta ? 'La votación está cerrada por ahora.'
     : !valido ? SIN_QR : 'Tienes un voto para cada categoría.';
   for (const s of ['m', 'f']) {
     const n = participantes.filter((p) => p.sexo === s).length;
-    $(`c-${s}`).textContent = voto[s] && !resultados ? 'Ya votaste'
+    $(`c-${s}`).textContent = resultados && n ? (s === 'm' ? 'Ver al ganador' : 'Ver a la ganadora')
+      : voto[s] && !resultados ? 'Ya votaste'
       : n === 0 ? 'Aún sin fotos' : n === 1 ? '1 foto' : `${n} fotos`;
   }
+}
+
+// Foto con marco, nombre y, si ya hay resultados, sus votos
+function fichaFoto(p, clase, src) {
+  const b = document.createElement('button');
+  const marco = document.createElement('span');
+  const dentro = document.createElement('span');
+  const img = new Image();
+  const nombre = document.createElement('strong');
+  b.className = clase;
+  marco.className = 'marco';
+  img.loading = 'lazy';
+  img.alt = '';
+  img.src = src;
+  nombre.textContent = p.nombre;
+  dentro.append(img);
+  marco.append(dentro);
+  b.append(marco, nombre);
+  if (galeria.resultados) {
+    const s = document.createElement('small');
+    s.textContent = contar(p.votos);
+    b.append(s);
+  }
+  b.onclick = () => abrir(p);
+  return b;
 }
 
 function pintar() {
@@ -63,46 +89,37 @@ function pintar() {
   const personas = galeria.participantes.filter((p) => p.sexo === sexo);
   const total = personas.length;
   const maximo = resultados ? Math.max(0, ...personas.map((p) => p.votos)) : 0;
+  const ganadores = maximo ? personas.filter((p) => p.votos === maximo) : [];
   for (const s of ['m', 'f']) $(`p-${s}`).setAttribute('aria-current', s === sexo ? 'page' : 'false');
 
-  $('titulo').textContent = resultados ? `Resultados: ${NOMBRE[sexo]}` : NOMBRE[sexo];
+  $('titulo').textContent = NOMBRE[sexo];
   $('estado').textContent = !total ? ''
-    : resultados ? 'Ordenados de más a menos votos.'
+    : resultados ? (!maximo ? 'Nadie recibió votos en esta categoría.'
+      : ganadores.length > 1 ? `Empate entre ${ganadores.length}, con ${contar(maximo)} cada uno.` : 'La votación terminó.')
     : tarjeta.voto[sexo] ? 'Tu voto en esta categoría ya está registrado. ¡Gracias!'
     : !abierta ? 'La votación está cerrada por ahora.'
     : !tarjeta.valido ? SIN_QR : 'Toca una foto para verla en grande y votar.';
 
   const filtro = $('buscar').value.trim().toLocaleLowerCase('es');
-  const visibles = personas.filter((p) => p.nombre.toLocaleLowerCase('es').includes(filtro));
+  $('ganadores').hidden = !ganadores.length;
+  $('ganadores').replaceChildren(...ganadores.map((p) => {
+    const b = fichaFoto(p, 'ganador', `/api/fotos/${p.id}`);
+    const t = document.createElement('em');
+    t.textContent = sexo === 'm' ? 'Ganador' : 'Ganadora';
+    b.prepend(t);
+    return b;
+  }));
+  const visibles = personas.filter((p) => !ganadores.includes(p)).filter((p) => p.nombre.toLocaleLowerCase('es').includes(filtro));
   $('buscar').hidden = total < 9;
-  $('vacio').hidden = visibles.length > 0;
+  $('demas').hidden = !ganadores.length || !visibles.length;
+  $('vacio').hidden = visibles.length > 0 || (ganadores.length > 0 && !filtro);
   const t = document.createElement('h3');
   t.textContent = total ? 'Nadie con ese nombre' : 'Las fotos están por llegar';
   $('vacio').replaceChildren(t, total ? 'Prueba con otro nombre.' : 'Vuelve en un rato para votar.');
 
   $('fotos').replaceChildren(...visibles.map((p) => {
     const li = document.createElement('li');
-    const b = document.createElement('button');
-    const marco = document.createElement('span');
-    const dentro = document.createElement('span');
-    const img = new Image();
-    const nombre = document.createElement('strong');
-    b.className = 'foto';
-    marco.className = 'marco';
-    img.loading = 'lazy';
-    img.alt = '';
-    img.src = `/api/fotos/${p.id}?m=1`;
-    nombre.textContent = p.nombre;
-    dentro.append(img);
-    marco.append(dentro);
-    b.append(marco, nombre);
-    if (resultados) {
-      const s = document.createElement('small');
-      s.textContent = maximo && p.votos === maximo ? `Más votos: ${p.votos}` : contar(p.votos);
-      b.append(s);
-    }
-    b.onclick = () => abrir(p);
-    li.append(b);
+    li.append(fichaFoto(p, 'foto', `/api/fotos/${p.id}?m=1`));
     return li;
   }));
 }
@@ -194,3 +211,11 @@ addEventListener('hashchange', () => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && !document.querySelector('dialog[open]')) cargar();
 });
+// Quien tiene la página abierta ve solo cuándo abre, cuándo cierra y quién ganó
+setInterval(async () => {
+  if (document.hidden || document.querySelector('dialog[open]')) return;
+  const nueva = await pedir('/galeria').catch(() => null);
+  if (!nueva || document.querySelector('dialog[open]') || JSON.stringify(nueva) === JSON.stringify(galeria)) return;
+  galeria = nueva;
+  pintar();
+}, 15000);

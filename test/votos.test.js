@@ -60,7 +60,7 @@ test('los códigos son únicos y solo los ve el admin', async () => {
 
 test('cerrada no acepta votos', async () => {
   assert.equal((await votar(ana, codigos[0])).json.codigo, 'cerrada');
-  await ajustar({ abierta: true, resultados: true });
+  await ajustar({ abierta: true });
 });
 
 test('un voto por categoría y por QR, también en simultáneo', async () => {
@@ -84,11 +84,17 @@ test('no se pierden votos simultáneos de personas distintas', async () => {
   await Promise.all(codigos.slice(1).map((c) => votar(beto, c)));
   const p = await panel();
   assert.equal(p.usados, 12);
-  // abierta: nadie ve conteos, aunque "mostrar resultados" esté activo
+  // abierta: nadie ve conteos
   assert.equal(p.participantes[0].votos, undefined);
   assert.equal((await pedir('GET', '/galeria')).json.participantes[0].votos, undefined);
   assert.equal((await pedir('POST', '/admin/reiniciar', {}, admin)).estado, 409);
-  await ajustar({ abierta: false });
+  // cerrar no revela nada, ni aunque la base traiga las dos opciones activas de antes
+  const { q } = await import('../api/_db.js');
+  await q('UPDATE ajustes SET resultados = true');
+  assert.deepEqual((await ajustar({ abierta: false })).json, { abierta: false, resultados: false, subida: true });
+  await ajustar({ abierta: true });
+  // mostrar resultados cierra la votación por sí solo
+  assert.deepEqual((await ajustar({ resultados: true })).json, { abierta: false, resultados: true, subida: true });
   assert.equal(await votosDe(ana), 1);
   assert.equal(await votosDe(beto), 12);
   assert.equal((await pedir('GET', '/galeria')).json.participantes[0].votos, 12);
@@ -104,6 +110,7 @@ test('el admin ve el detalle anónimo, solo con la votación cerrada', async () 
   for (const { votante } of await q('SELECT votante FROM papeletas')) assert.ok(!codigos.includes(votante));
   await ajustar({ abierta: true });
   assert.equal((await panel()).detalle, null);
+  assert.equal((await pedir('GET', '/galeria')).json.resultados, false); // reabrir oculta los resultados
   await ajustar({ abierta: false });
 });
 

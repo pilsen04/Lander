@@ -177,8 +177,12 @@ app.patch('/api/admin/ajustes', async (req, res) => {
     return error(res, 400, 'Valor inválido.');
   }
   const [a] = await q(
-    `UPDATE ajustes SET abierta = COALESCE($1::boolean, abierta),
-     resultados = COALESCE($2::boolean, resultados), subida = COALESCE($3::boolean, subida)
+    // Mostrar resultados cierra la votación, y volver a abrirla los oculta
+    `UPDATE ajustes SET
+       abierta = CASE WHEN $2::boolean THEN false ELSE COALESCE($1::boolean, abierta) END,
+       resultados = CASE WHEN $2::boolean THEN true WHEN $1::boolean OR abierta THEN false
+                    ELSE COALESCE($2::boolean, resultados) END,
+       subida = COALESCE($3::boolean, subida)
      RETURNING abierta, resultados, subida`,
     [abierta, resultados, subida],
   );

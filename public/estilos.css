@@ -118,6 +118,17 @@ button, input { font: inherit; color: inherit; }
 .vacio { text-align: center; padding: 48px 0; color: var(--suave); }
 .vacio h3 { font-size: 28px; color: var(--crema); margin-bottom: 8px; }
 
+/* Ganadores */
+.ganadores { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; margin-bottom: 48px; }
+.ganador { width: min(100%, 440px); padding: 0; border: 0; background: none; cursor: pointer; text-align: center; }
+.ganador em { display: block; font: 400 clamp(44px, 9vw, 68px)/1.2 "Lobster", var(--firma); color: var(--oro-fuerte); margin-bottom: 14px; }
+.ganador .marco { display: block; padding: 5px; }
+.ganador .marco > span { display: block; background: var(--noche); }
+.ganador img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.ganador strong { display: block; font: 400 34px/1.15 var(--titulo); margin-top: 16px; overflow-wrap: anywhere; }
+.ganador small { display: block; font-size: 18px; color: var(--oro-fuerte); margin-top: 4px; }
+.demas { font-size: 26px; margin-bottom: 18px; }
+
 /* Ventanas */
 dialog {
   border: 0; padding: 0; background: none; color: inherit; width: min(94vw, 460px);
