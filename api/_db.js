@@ -32,6 +32,14 @@ CREATE TABLE IF NOT EXISTS ajustes (
   abierta boolean NOT NULL DEFAULT false,
   resultados boolean NOT NULL DEFAULT false
 );
+-- Galería libre de la fiesta: no guarda quién subió cada foto
+CREATE TABLE IF NOT EXISTS recuerdos (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  foto bytea NOT NULL,
+  miniatura bytea NOT NULL,
+  creado timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE ajustes ADD COLUMN IF NOT EXISTS subida boolean NOT NULL DEFAULT true;
 -- Firma la sesión del admin; se crea sola, distinta en cada base
 ALTER TABLE ajustes ADD COLUMN IF NOT EXISTS secreto text NOT NULL
   DEFAULT gen_random_uuid()::text || gen_random_uuid()::text;

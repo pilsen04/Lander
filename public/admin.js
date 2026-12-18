@@ -1,3 +1,5 @@
+import { preparar } from './imagen.js';
+
 const $ = (id) => document.getElementById(id);
 const crear = (etiqueta, props = {}, ...hijos) => {
   const e = Object.assign(document.createElement(etiqueta), props);
@@ -61,6 +63,7 @@ async function refrescar(forzar) {
   const tarjetas = d.lotes.reduce((s, l) => s + l.total, 0);
   $('abierta').checked = d.ajustes.abierta;
   $('resultados').checked = d.ajustes.resultados;
+  $('subida').checked = d.ajustes.subida;
   $('total').textContent = d.usados;
   $('total-t').textContent = tarjetas ? `de ${tarjetas} tarjetas ya votaron` : 'votos';
   $('oculto').hidden = conVotos;
@@ -119,7 +122,7 @@ $('login').onsubmit = async (e) => {
   } catch (err) { $('l-error').textContent = err.message; }
 };
 $('salir').onclick = () => accion(() => pedir('POST', '/logout'));
-for (const id of ['abierta', 'resultados']) {
+for (const id of ['abierta', 'resultados', 'subida']) {
   $(id).onchange = () => {
     const valor = $(id).checked;
     accion(() => pedir('PATCH', '/admin/ajustes', { [id]: valor }));
@@ -140,25 +143,12 @@ $('reiniciar').onclick = () => {
 // ---------- subida ----------
 let cola = [];
 
-// Reduce en el navegador: carga rápido en el evento y entra en el límite de Vercel (4,5 MB)
-function reducir(mapa, lado, calidad) {
-  const k = Math.min(1, lado / Math.max(mapa.width, mapa.height));
-  const c = crear('canvas', { width: Math.round(mapa.width * k), height: Math.round(mapa.height * k) });
-  const x = c.getContext('2d');
-  x.fillStyle = '#fff'; // los PNG con transparencia no quedan negros
-  x.fillRect(0, 0, c.width, c.height);
-  x.drawImage(mapa, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', calidad).split(',')[1];
-}
-
 async function agregar(archivos) {
   $('error').textContent = '';
   const fallidas = [];
   for (const a of archivos) {
     try {
-      const mapa = await createImageBitmap(a, { imageOrientation: 'from-image' });
-      const item = { foto: reducir(mapa, 1500, 0.84), miniatura: reducir(mapa, 640, 0.78) };
-      mapa.close();
+      const item = await preparar(a);
       const deArchivo = a.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
       // "IMG 1234", "image" o lo que ponga el teléfono no son nombres de persona
       item.nombre = matchMedia('(pointer: coarse)').matches || /\d|^(image|imagen|foto|photo)$/i.test(deArchivo) ? '' : deArchivo;

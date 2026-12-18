@@ -1,6 +1,6 @@
 # Votación Lander
 
-Galería de fotos con voto anónimo: cada QR vale un voto para varones y otro para damas. `/` es la web pública y `/admin` el panel.
+Galería de fotos con voto anónimo: cada QR vale un voto para varones y otro para damas. `/` es la web pública, `/fotos` la galería libre de la fiesta y `/admin` el panel.
 
 ## Local
 

@@ -97,8 +97,9 @@ test('la base no guarda nada que una el QR con lo votado', async () => {
   const columnas = await q(`SELECT table_name || '.' || column_name AS c FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name <> 'participantes' ORDER BY 1`);
   assert.deepEqual(columnas.map((x) => x.c), [
-    'ajustes.abierta', 'ajustes.id', 'ajustes.resultados', 'ajustes.secreto',
+    'ajustes.abierta', 'ajustes.id', 'ajustes.resultados', 'ajustes.secreto', 'ajustes.subida',
     'codigos.codigo', 'codigos.lote', 'codigos.usado_f', 'codigos.usado_m', 'intentos.creado', 'intentos.ip',
+    'recuerdos.creado', 'recuerdos.foto', 'recuerdos.id', 'recuerdos.miniatura',
   ]);
 });
 
@@ -107,6 +108,22 @@ test('reiniciar deja todo en cero y los QR sirven de nuevo', async () => {
   const p = await panel();
   assert.equal(p.usados, 0);
   assert.equal(await votosDe(beto), 0);
+});
+
+test('galería libre: cualquiera sube y descarga, solo el admin borra o cierra', async () => {
+  const subir = (f = foto) => pedir('POST', '/recuerdos', { foto: f, miniatura: foto });
+  const { id } = (await subir()).json;
+  assert.equal((await subir('PHN2Zz4=')).estado, 400);
+  assert.deepEqual((await pedir('GET', '/recuerdos')).json, { subida: true, fotos: [id] });
+  const r = await fetch(`${base}/recuerdos/${id}?d=1`);
+  assert.equal(r.headers.get('content-type'), 'image/jpeg');
+  assert.match(r.headers.get('content-disposition'), /attachment; filename="?fiesta-lander-/);
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), Buffer.from(foto, 'base64'));
+  assert.equal((await pedir('DELETE', `/admin/recuerdos/${id}`)).estado, 401);
+  await pedir('DELETE', `/admin/recuerdos/${id}`, null, admin);
+  assert.equal((await pedir('GET', '/recuerdos')).json.fotos.length, 0);
+  await ajustar({ subida: false });
+  assert.equal((await subir()).estado, 403);
 });
 
 test('rechaza imágenes que no son JPEG', async () => {

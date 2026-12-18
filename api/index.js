@@ -34,6 +34,7 @@ app.use(async (req, res, next) => {
   next();
 });
 app.use('/api/admin/participantes', express.json({ limit: '4mb' })); // las fotos llegan ya reducidas
+app.use('/api/recuerdos', express.json({ limit: '3mb' }));
 app.use(express.json({ limit: '20kb' }));
 
 // ---------- público ----------
@@ -52,14 +53,38 @@ app.get('/api/galeria', async (req, res) => {
   res.json({ abierta: a.abierta, resultados, participantes });
 });
 
-app.get('/api/fotos/:id', async (req, res) => {
-  if (!UUID.test(req.params.id)) return error(res, 404, 'No existe.');
+const servirFoto = (tabla) => async (req, res) => {
   const columna = req.query.m ? 'miniatura' : 'foto';
-  const [f] = await q(`SELECT ${columna} AS datos FROM participantes WHERE id = $1`, [req.params.id]);
+  const [f] = await q(`SELECT ${columna} AS datos FROM ${tabla} WHERE id = $1`, [req.params.id]);
   if (!f) return error(res, 404, 'No existe.');
   res.set('Cache-Control', 'public, max-age=86400, s-maxage=86400');
   res.set('X-Content-Type-Options', 'nosniff');
+  if (req.query.d) res.attachment(`fiesta-lander-${req.params.id.slice(0, 8)}.jpg`);
   res.type('image/jpeg').send(Buffer.from(f.datos));
+};
+app.get('/api/fotos/:id', servirFoto('participantes'));
+
+// ---------- galería libre ----------
+// Comparte la base con la votación: este tope evita que las fotos la llenen y nadie pueda votar
+const TOPE_RECUERDOS = 350 * 1024 * 1024; // el plan gratis de Neon da 512 MB
+
+app.get('/api/recuerdos', async (req, res) => {
+  const [a] = await q('SELECT subida FROM ajustes');
+  const filas = await q('SELECT id FROM recuerdos ORDER BY creado DESC, id');
+  res.set('Cache-Control', 'public, max-age=0, s-maxage=5, stale-while-revalidate=10');
+  res.json({ subida: a.subida, fotos: filas.map((f) => f.id) });
+});
+app.get('/api/recuerdos/:id', servirFoto('recuerdos'));
+
+app.post('/api/recuerdos', async (req, res) => {
+  const foto = jpeg(req.body?.foto);
+  const miniatura = jpeg(req.body?.miniatura);
+  if (!foto || !miniatura || miniatura.length > 400_000) return error(res, 400, 'La imagen no es válida.');
+  const [a] = await q("SELECT subida, pg_total_relation_size('recuerdos')::float8 AS peso FROM ajustes");
+  if (!a.subida) return error(res, 403, 'La subida de fotos está cerrada.');
+  if (a.peso > TOPE_RECUERDOS) return error(res, 507, 'La galería está llena.');
+  const [r] = await q('INSERT INTO recuerdos (foto, miniatura) VALUES ($1, $2) RETURNING id', [foto, miniatura]);
+  res.status(201).json(r);
 });
 
 // El código viene del QR personal. Nunca se guarda ni se registra junto a lo votado.
@@ -128,7 +153,7 @@ app.use('/api/admin', (req, res, next) => {
 });
 
 app.get('/api/admin/panel', async (req, res) => {
-  const [ajustes] = await q('SELECT abierta, resultados FROM ajustes');
+  const [ajustes] = await q('SELECT abierta, resultados, subida FROM ajustes');
   const [participantes, lotes, [{ usados }]] = await Promise.all([
     lista(!ajustes.abierta),
     q('SELECT lote, count(*)::int AS total FROM codigos GROUP BY lote ORDER BY lote DESC'),
@@ -138,14 +163,15 @@ app.get('/api/admin/panel', async (req, res) => {
 });
 
 app.patch('/api/admin/ajustes', async (req, res) => {
-  const { abierta = null, resultados = null } = req.body ?? {};
-  if (![abierta, resultados].every((v) => v === null || typeof v === 'boolean')) {
+  const { abierta = null, resultados = null, subida = null } = req.body ?? {};
+  if (![abierta, resultados, subida].every((v) => v === null || typeof v === 'boolean')) {
     return error(res, 400, 'Valor inválido.');
   }
   const [a] = await q(
     `UPDATE ajustes SET abierta = COALESCE($1::boolean, abierta),
-     resultados = COALESCE($2::boolean, resultados) RETURNING abierta, resultados`,
-    [abierta, resultados],
+     resultados = COALESCE($2::boolean, resultados), subida = COALESCE($3::boolean, subida)
+     RETURNING abierta, resultados, subida`,
+    [abierta, resultados, subida],
   );
   res.json(a);
 });
@@ -191,6 +217,11 @@ app.patch('/api/admin/participantes/:id', async (req, res) => {
 
 app.delete('/api/admin/participantes/:id', async (req, res) => {
   await q('DELETE FROM participantes WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+});
+
+app.delete('/api/admin/recuerdos/:id', async (req, res) => {
+  await q('DELETE FROM recuerdos WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
 });
 

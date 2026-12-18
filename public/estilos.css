@@ -86,10 +86,12 @@ button, input { font: inherit; color: inherit; }
 }
 .pestanas a[aria-current=page] { background: var(--oro); color: #24160a; font-weight: 600; box-shadow: none; }
 
+.a-fotos { text-align: center; margin-top: 32px; }
+
 /* Galería */
 .galeria {
   background: linear-gradient(var(--azul) 0, var(--azul) 45%, var(--alfombra));
-  padding: 44px max(5vw, 16px) 72px; min-height: 60svh;
+  padding: 44px max(5vw, 16px) 72px; min-height: 100svh;
 }
 .galeria > * { max-width: 1240px; margin-inline: auto; }
 .cabecera { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: end; justify-content: space-between; margin-bottom: 26px; }

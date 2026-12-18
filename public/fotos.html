@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fotos de la fiesta Lander</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0c0808">
+  <link rel="icon" href="/landerito.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&amp;family=Marcellus&amp;display=swap">
+  <link rel="stylesheet" href="/estilos.css">
+  <link rel="stylesheet" href="/fotos.css">
+</head>
+<body>
+  <header class="tope">
+    <img src="/landerito.webp" width="1199" height="1312" alt="">
+    <div>
+      <p>Lander, fiesta de fin de año 2026</p>
+      <h1>Fotos de la fiesta</h1>
+      <p>Sube las tuyas y descarga las que quieras. Las ve cualquiera que tenga el enlace.</p>
+      <div class="subir" id="subir">
+        <label class="boton camara">Sacar foto<input type="file" id="camara" accept="image/*" capture="environment"></label>
+        <label class="boton" id="elegir">Subir fotos<input type="file" id="archivos" accept="image/*" multiple></label>
+      </div>
+      <p id="estado" role="status"></p>
+      <p class="aviso" id="error" role="alert"></p>
+    </div>
+  </header>
+
+  <main class="galeria">
+    <nav class="pestanas"><a href="/">Ir a la votación</a></nav>
+    <ul class="mosaico" id="fotos"></ul>
+    <button class="boton linea" id="mas" hidden>Ver más fotos</button>
+    <div class="vacio" id="vacio" hidden>
+      <h3>Todavía no hay fotos</h3>
+      Sube la primera.
+    </div>
+  </main>
+
+  <dialog id="detalle" aria-label="Foto">
+    <div class="marco"><div>
+      <img class="grande" id="d-foto" alt="Foto de la fiesta">
+      <div class="acciones">
+        <a class="boton" id="d-bajar">Descargar</a>
+        <button class="boton linea" id="d-borrar" hidden>Borrar de la galería</button>
+        <button class="boton linea" id="d-cerrar">Volver a las fotos</button>
+      </div>
+      <p class="consejo">También puedes mantener el dedo sobre la foto para guardarla en tu teléfono.</p>
+    </div></div>
+  </dialog>
+  <script type="module" src="/fotos.js"></script>
+</body>
+</html>
