@@ -13,9 +13,20 @@ CREATE TABLE IF NOT EXISTS participantes (
 -- No agregar hora, IP ni ninguna columna que una las dos cosas.
 CREATE TABLE IF NOT EXISTS codigos (
   codigo text PRIMARY KEY,
-  lote int NOT NULL,
-  usado boolean NOT NULL DEFAULT false
+  lote int NOT NULL
 );
+-- Cada tarjeta vale un voto por categoría: m = varones, f = damas
+ALTER TABLE codigos ADD COLUMN IF NOT EXISTS usado_m boolean NOT NULL DEFAULT false;
+ALTER TABLE codigos ADD COLUMN IF NOT EXISTS usado_f boolean NOT NULL DEFAULT false;
+-- NULL = foto cargada antes de existir las categorías: no sale en la web hasta elegirla
+ALTER TABLE participantes ADD COLUMN IF NOT EXISTS sexo text CHECK (sexo IN ('m', 'f'));
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema = current_schema() AND table_name = 'codigos' AND column_name = 'usado') THEN
+    UPDATE codigos SET usado_m = usado, usado_f = usado;
+    ALTER TABLE codigos DROP COLUMN usado;
+  END IF;
+END $$;
 CREATE TABLE IF NOT EXISTS ajustes (
   id int PRIMARY KEY CHECK (id = 1),
   abierta boolean NOT NULL DEFAULT false,

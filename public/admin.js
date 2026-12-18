@@ -4,6 +4,16 @@ const crear = (etiqueta, props = {}, ...hijos) => {
   e.append(...hijos);
   return e;
 };
+// Selector Varón / Dama
+let grupos = 0;
+function selectorSexo(valor, alCambiar) {
+  const name = `sexo-${++grupos}`;
+  return crear('fieldset', { className: 'sexo', ariaLabel: 'Categoría' }, ...[['m', 'Varón'], ['f', 'Dama']].map(([v, t]) => {
+    const i = crear('input', { type: 'radio', name, value: v, checked: v === valor, required: true });
+    i.onchange = () => alCambiar(v);
+    return crear('label', {}, i, crear('span', { textContent: t }));
+  }));
+}
 const plural = (n) => (n === 1 ? '1 voto' : `${n} votos`);
 
 async function pedir(metodo, ruta, cuerpo) {
@@ -49,7 +59,6 @@ async function refrescar(forzar) {
   mostrar(true);
   const conVotos = !d.ajustes.abierta;
   const tarjetas = d.lotes.reduce((s, l) => s + l.total, 0);
-  const maximo = Math.max(1, ...d.participantes.map((p) => p.votos ?? 0));
   $('abierta').checked = d.ajustes.abierta;
   $('resultados').checked = d.ajustes.resultados;
   $('total').textContent = d.usados;
@@ -57,7 +66,7 @@ async function refrescar(forzar) {
   $('oculto').hidden = conVotos;
   $('sin-participantes').hidden = d.participantes.length > 0;
 
-  $('participantes').replaceChildren(...d.participantes.map((p) => {
+  const fila = (p, maximo) => {
     const nombre = crear('input', { className: 'campo', value: p.nombre, maxLength: 80, ariaLabel: 'Nombre' });
     nombre.onchange = () => accion(() => pedir('PATCH', `/admin/participantes/${p.id}`, { nombre: nombre.value }));
     nombre.onkeydown = (e) => { if (e.key === 'Enter') nombre.blur(); };
@@ -73,13 +82,30 @@ async function refrescar(forzar) {
     return crear('li', {},
       crear('img', { src: `/api/fotos/${p.id}?m=1`, alt: '' }),
       conVotos ? crear('div', {}, nombre, crear('div', { className: 'barra' }, relleno)) : nombre,
+      selectorSexo(p.sexo, (sexo) => accion(() => pedir('PATCH', `/admin/participantes/${p.id}`, { sexo }))),
       crear('span', { className: 'cuenta', textContent: conVotos ? plural(p.votos) : '' }),
       borrar);
+  };
+  $('participantes').replaceChildren(...[
+    [null, 'Falta elegir varón o dama (no salen en la web)'], ['m', 'Varones'], ['f', 'Damas'],
+  ].flatMap(([sexo, titulo]) => {
+    const grupo = d.participantes.filter((p) => p.sexo === sexo);
+    const maximo = Math.max(1, ...grupo.map((p) => p.votos ?? 0));
+    return grupo.length ? [crear('h3', { textContent: titulo }), ...grupo.map((p) => fila(p, maximo))] : [];
   }));
 
-  $('lotes').replaceChildren(...d.lotes.map((l) => crear('li', {},
-    `Lote ${l.lote}: ${l.total === 1 ? '1 tarjeta' : `${l.total} tarjetas`}`,
-    crear('a', { className: 'boton linea', href: `/tarjetas?lote=${l.lote}`, target: '_blank', textContent: 'Imprimir' }))));
+  $('lotes').replaceChildren(...d.lotes.map((l) => {
+    const cuantas = l.total === 1 ? '1 tarjeta' : `${l.total} tarjetas`;
+    const eliminar = crear('button', { className: 'quitar', textContent: 'Eliminar', ariaLabel: `Eliminar el lote ${l.lote}` });
+    eliminar.onclick = () => {
+      if (confirm(`¿Eliminar el lote ${l.lote} (${cuantas})? Las que ya imprimiste dejan de servir. Los votos ya hechos se mantienen. No se puede deshacer.`)) {
+        accion(() => pedir('DELETE', `/admin/codigos/lote/${l.lote}`));
+      }
+    };
+    return crear('li', {}, `Lote ${l.lote}: ${cuantas}`, crear('div', {},
+      crear('a', { className: 'boton linea', href: `/tarjetas?lote=${l.lote}`, target: '_blank', textContent: 'Imprimir' }),
+      eliminar));
+  }));
 }
 
 // ---------- sesión y ajustes ----------
@@ -155,9 +181,10 @@ function pintarCola() {
       placeholder: 'Nombre', ariaLabel: 'Nombre de la persona',
     });
     nombre.oninput = () => { item.nombre = nombre.value; };
+    const sexo = selectorSexo(item.sexo, (v) => { item.sexo = v; });
     const quitar = crear('button', { type: 'button', className: 'quitar', textContent: 'Quitar' });
     quitar.onclick = () => { cola = cola.filter((x) => x !== item); pintarCola(); };
-    return crear('li', {}, crear('img', { src: 'data:image/jpeg;base64,' + item.miniatura, alt: '' }), nombre, quitar);
+    return crear('li', {}, crear('img', { src: 'data:image/jpeg;base64,' + item.miniatura, alt: '' }), nombre, sexo, quitar);
   }));
 }
 

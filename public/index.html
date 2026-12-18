@@ -13,26 +13,52 @@
   <link rel="stylesheet" href="/estilos.css">
 </head>
 <body>
-  <header class="portada">
+  <header class="portada" id="portada">
     <div class="texto">
       <p class="evento">Lander, fiesta de fin de año 2026</p>
-      <h1>Vota por la mejor pose</h1>
-      <p class="bajada" id="bajada">Mira las fotos y elige tu favorita. Tienes un solo voto y es anónimo.</p>
-      <a class="boton" href="#galeria">Ver las fotos</a>
+      <h1>Vota por el mejor outfit de la noche</h1>
+      <p class="bajada" id="bajada">Elige un varón y una dama. Tu voto es anónimo.</p>
+      <a class="boton" href="#categorias">Empezar</a>
     </div>
     <img class="landerito" src="/landerito.webp" width="1199" height="1312" alt="Landerito, el loro de Lander, posando de esmoquin en el escenario">
   </header>
 
-  <main class="galeria" id="galeria">
-    <div class="cabecera">
-      <div>
-        <h2 id="titulo">La galería</h2>
-        <p id="estado" role="status">Cargando las fotos…</p>
+  <main class="galeria">
+    <section id="categorias">
+      <div class="cabecera">
+        <div>
+          <h2>Elige una categoría</h2>
+          <p id="aviso" role="status"></p>
+        </div>
       </div>
-      <input class="campo" id="buscar" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" hidden>
-    </div>
-    <ul class="fotos" id="fotos"></ul>
-    <div class="vacio" id="vacio" hidden></div>
+      <div class="categorias">
+        <a class="categoria" href="#varones"><span class="marco"><span>
+          <img src="/varones.jpg" alt="">
+          <span class="rotulo"><strong>Varones</strong><small id="c-m"></small></span>
+        </span></span></a>
+        <a class="categoria" href="#damas"><span class="marco"><span>
+          <img src="/damas.jpg" alt="">
+          <span class="rotulo"><strong>Damas</strong><small id="c-f"></small></span>
+        </span></span></a>
+      </div>
+    </section>
+
+    <section id="galeria" hidden>
+      <nav class="pestanas" aria-label="Categorías">
+        <a href="#categorias">Inicio</a>
+        <a href="#varones" id="p-m">Varones</a>
+        <a href="#damas" id="p-f">Damas</a>
+      </nav>
+      <div class="cabecera">
+        <div>
+          <h2 id="titulo"></h2>
+          <p id="estado" role="status"></p>
+        </div>
+        <input class="campo" id="buscar" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" hidden>
+      </div>
+      <ul class="fotos" id="fotos"></ul>
+      <div class="vacio" id="vacio" hidden></div>
+    </section>
   </main>
 
   <dialog id="detalle" aria-labelledby="d-nombre">
@@ -56,7 +82,10 @@
       <h2 id="g-titulo"></h2>
       <p>Que nunca te falten motivos para brindar. ¡Salud!</p>
       <p class="firma">Con cariño, Landerito</p>
-      <div class="acciones"><button class="boton" data-cerrar>Listo</button></div>
+      <div class="acciones">
+        <button class="boton" id="g-otra">Votar en la otra categoría</button>
+        <button class="boton linea" data-cerrar>Listo</button>
+      </div>
     </div></div>
   </dialog>
 

@@ -26,32 +26,59 @@ async function pedir(ruta, cuerpo) {
 }
 
 let galeria = { participantes: [] };
-let qr = 'invalido'; // valido | usado | invalido
+// Por categoría: m = varones, f = damas
+const CATEGORIAS = { '#varones': 'm', '#damas': 'f' };
+const NOMBRE = { m: 'Varones', f: 'Damas' };
+let tarjeta = { valido: false, voto: { m: false, f: false } };
+let sexo = null; // categoría en pantalla; null = inicio
 let elegida = null;
+const otra = (s) => (s === 'm' ? 'f' : 'm');
+const contar = (n) => (n === 1 ? '1 voto' : `${n} votos`);
+const SIN_QR = 'Para votar, escanea el QR de tu tarjeta.';
+
+function pintarInicio() {
+  const { participantes, abierta, resultados } = galeria;
+  const { valido, voto } = tarjeta;
+  $('bajada').textContent = resultados ? 'Ya están los resultados de la votación.'
+    : abierta ? 'Elige un varón y una dama. Tu voto es anónimo.'
+    : 'Mira las fotos y ve pensando en tus favoritos.';
+  $('aviso').textContent = resultados ? 'Toca una categoría para ver los resultados.'
+    : valido && voto.m && voto.f ? 'Ya votaste en las dos categorías. ¡Gracias!'
+    : !abierta ? 'La votación está cerrada por ahora.'
+    : !valido ? SIN_QR : 'Tienes un voto para cada categoría.';
+  for (const s of ['m', 'f']) {
+    const n = participantes.filter((p) => p.sexo === s).length;
+    $(`c-${s}`).textContent = voto[s] && !resultados ? 'Ya votaste'
+      : n === 0 ? 'Aún sin fotos' : n === 1 ? '1 foto' : `${n} fotos`;
+  }
+}
 
 function pintar() {
-  const { participantes, abierta, resultados } = galeria;
-  const total = participantes.length;
-  const maximo = resultados ? Math.max(0, ...participantes.map((p) => p.votos)) : 0;
+  $('portada').hidden = $('categorias').hidden = !!sexo;
+  $('galeria').hidden = !sexo;
+  pintarInicio();
+  if (!sexo) return;
 
-  $('titulo').textContent = resultados ? 'Resultados' : 'La galería';
-  $('bajada').textContent = resultados ? 'Estos son los resultados de la votación.'
-    : abierta ? 'Mira las fotos y elige tu favorita. Tienes un solo voto y es anónimo.'
-    : 'Mira las fotos y ve pensando en tu favorita.';
+  const { abierta, resultados } = galeria;
+  const personas = galeria.participantes.filter((p) => p.sexo === sexo);
+  const total = personas.length;
+  const maximo = resultados ? Math.max(0, ...personas.map((p) => p.votos)) : 0;
+  for (const s of ['m', 'f']) $(`p-${s}`).setAttribute('aria-current', s === sexo ? 'page' : 'false');
+
+  $('titulo').textContent = resultados ? `Resultados de ${NOMBRE[sexo].toLowerCase()}` : NOMBRE[sexo];
   $('estado').textContent = !total ? ''
     : resultados ? 'Ordenados de más a menos votos.'
-    : qr === 'usado' ? 'Tu voto ya está registrado. ¡Gracias!'
+    : tarjeta.voto[sexo] ? 'Tu voto en esta categoría ya está registrado. ¡Gracias!'
     : !abierta ? 'La votación está cerrada por ahora.'
-    : qr === 'invalido' ? 'Para votar, escanea el QR de tu tarjeta.'
-    : 'Toca una foto para verla en grande y votar.';
+    : !tarjeta.valido ? SIN_QR : 'Toca una foto para verla en grande y votar.';
 
   const filtro = $('buscar').value.trim().toLocaleLowerCase('es');
-  const visibles = participantes.filter((p) => p.nombre.toLocaleLowerCase('es').includes(filtro));
+  const visibles = personas.filter((p) => p.nombre.toLocaleLowerCase('es').includes(filtro));
   $('buscar').hidden = total < 9;
   $('vacio').hidden = visibles.length > 0;
   const t = document.createElement('h3');
   t.textContent = total ? 'Nadie con ese nombre' : 'Las fotos están por llegar';
-  $('vacio').replaceChildren(t, total ? 'Prueba con otro nombre.' : 'Vuelve en un rato para votar por tu favorita.');
+  $('vacio').replaceChildren(t, total ? 'Prueba con otro nombre.' : 'Vuelve en un rato para votar.');
 
   $('fotos').replaceChildren(...visibles.map((p) => {
     const li = document.createElement('li');
@@ -71,8 +98,7 @@ function pintar() {
     b.append(marco, nombre);
     if (resultados) {
       const s = document.createElement('small');
-      const votos = p.votos === 1 ? '1 voto' : `${p.votos} votos`;
-      s.textContent = maximo && p.votos === maximo ? `Más votada, ${votos}` : votos;
+      s.textContent = maximo && p.votos === maximo ? `Más votos: ${p.votos}` : contar(p.votos);
       b.append(s);
     }
     b.onclick = () => abrir(p);
@@ -83,14 +109,14 @@ function pintar() {
 
 function abrir(p) {
   elegida = p;
-  const puede = galeria.abierta && qr === 'valido';
+  const puede = galeria.abierta && tarjeta.valido && !tarjeta.voto[p.sexo];
   $('d-foto').src = `/api/fotos/${p.id}`;
   $('d-foto').alt = `Foto de ${p.nombre}`;
   $('d-nombre').textContent = p.nombre;
-  $('d-nota').textContent = qr === 'usado' ? 'Ya usaste tu voto.'
+  $('d-nota').textContent = galeria.resultados ? contar(p.votos)
+    : tarjeta.voto[p.sexo] ? `Ya usaste tu voto de ${NOMBRE[p.sexo].toLowerCase()}.`
     : !galeria.abierta ? 'La votación está cerrada.'
-    : qr === 'invalido' ? 'Para votar, escanea el QR de tu tarjeta.'
-    : 'Tu voto es anónimo y no se puede cambiar.';
+    : !tarjeta.valido ? SIN_QR : 'Tu voto es anónimo y no se puede cambiar.';
   $('d-votar').hidden = !puede;
   $('d-votar').textContent = `Votar por ${p.nombre}`;
   $('d-error').textContent = '';
@@ -104,14 +130,22 @@ $('d-form').onsubmit = async (e) => {
   $('d-error').textContent = '';
   try {
     await pedir('/votar', { participante: p.id, codigo });
-    qr = 'usado';
+    tarjeta.voto[p.sexo] = true;
     pintar();
     $('detalle').close();
     $('g-titulo').textContent = `Votaste por ${p.nombre}`;
+    const falta = otra(p.sexo);
+    $('g-otra').hidden = tarjeta.voto[falta] || !galeria.participantes.some((x) => x.sexo === falta);
+    $('g-otra').textContent = `Ahora vota en ${NOMBRE[falta].toLowerCase()}`;
+    $('g-otra').onclick = () => {
+      $('gracias').close();
+      location.hash = falta === 'm' ? '#varones' : '#damas';
+    };
     $('gracias').showModal();
   } catch (err) {
     if (err.codigo === 'cerrada') galeria.abierta = false;
-    if (['usado', 'invalido'].includes(err.codigo)) qr = err.codigo;
+    if (err.codigo === 'usado') tarjeta.voto[p.sexo] = true;
+    if (err.codigo === 'invalido') tarjeta.valido = false;
     if (['cerrada', 'usado', 'invalido'].includes(err.codigo)) {
       pintar();
       abrir(p);
@@ -132,15 +166,30 @@ async function cargar() {
   try {
     const [g, e] = await Promise.all([pedir('/galeria'), codigo ? pedir('/estado', { codigo }) : null]);
     galeria = g;
-    qr = e?.qr ?? 'invalido';
+    tarjeta = e ?? { valido: false, voto: { m: false, f: false } };
     pintar();
   } catch (e) {
-    $('estado').textContent = `${e.message} Recarga la página para intentar de nuevo.`;
+    $(sexo ? 'estado' : 'aviso').textContent = `${e.message} Recarga la página para intentar de nuevo.`;
   }
 }
+function navegar() {
+  const nueva = CATEGORIAS[location.hash] ?? null;
+  if (nueva === sexo) return;
+  sexo = nueva;
+  $('buscar').value = '';
+  pintar();
+  if (sexo) scrollTo({ top: 0, behavior: 'instant' });
+  else $('categorias').scrollIntoView({ behavior: 'instant' });
+}
+
 leerQR();
+sexo = CATEGORIAS[location.hash] ?? null;
+$('portada').hidden = $('categorias').hidden = !!sexo;
+$('galeria').hidden = !sexo;
 cargar();
-addEventListener('hashchange', () => { if (leerQR()) cargar(); });
+addEventListener('hashchange', () => {
+  if (leerQR()) { sexo = null; cargar(); } else navegar();
+});
 // Al volver a la pestaña se refresca: la votación pudo abrir o cerrar
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && !document.querySelector('dialog[open]')) cargar();

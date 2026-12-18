@@ -40,7 +40,7 @@ app.use(express.json({ limit: '20kb' }));
 // Con la votación abierta nadie ve conteos, ni el admin: mirando quién acaba de
 // votar y qué número subió se sabría el voto.
 async function lista(conVotos) {
-  return q(`SELECT id, nombre${conVotos ? ', votos' : ''} FROM participantes
+  return q(`SELECT id, nombre, sexo${conVotos ? ', votos' : ''} FROM participantes
             ORDER BY ${conVotos ? 'votos DESC, ' : ''}nombre, id`);
 }
 
@@ -48,7 +48,8 @@ app.get('/api/galeria', async (req, res) => {
   const [a] = await q('SELECT abierta, resultados FROM ajustes');
   const resultados = a.resultados && !a.abierta;
   res.set('Cache-Control', 'public, max-age=0, s-maxage=5, stale-while-revalidate=10');
-  res.json({ abierta: a.abierta, resultados, participantes: await lista(resultados) });
+  const participantes = (await lista(resultados)).filter((p) => p.sexo);
+  res.json({ abierta: a.abierta, resultados, participantes });
 });
 
 app.get('/api/fotos/:id', async (req, res) => {
@@ -63,8 +64,8 @@ app.get('/api/fotos/:id', async (req, res) => {
 
 // El código viene del QR personal. Nunca se guarda ni se registra junto a lo votado.
 app.post('/api/estado', async (req, res) => {
-  const [c] = await q('SELECT usado FROM codigos WHERE codigo = $1', [texto(req.body?.codigo, 20)]);
-  res.json({ qr: !c ? 'invalido' : c.usado ? 'usado' : 'valido' });
+  const [c] = await q('SELECT usado_m AS m, usado_f AS f FROM codigos WHERE codigo = $1', [texto(req.body?.codigo, 20)]);
+  res.json({ valido: !!c, voto: c ?? { m: false, f: false } });
 });
 
 app.post('/api/votar', async (req, res) => {
@@ -76,15 +77,20 @@ app.post('/api/votar', async (req, res) => {
     await transaccion(async (tx) => {
       const [a] = await tx('SELECT abierta FROM ajustes');
       if (!a.abierta) throw no(403, 'La votación está cerrada.', 'cerrada');
-      // El UPDATE bloquea el código: dos pedidos simultáneos no pueden gastar el mismo QR
-      const [c] = await tx('UPDATE codigos SET usado = true WHERE codigo = $1 AND NOT usado RETURNING codigo', [codigo]);
+      const [p] = await tx('SELECT sexo FROM participantes WHERE id = $1', [participante]);
+      if (!p?.sexo) throw no(404, 'Esa foto ya no está en la galería. Elige otra.');
+      const columna = p.sexo === 'm' ? 'usado_m' : 'usado_f';
+      // El UPDATE bloquea el código: dos pedidos simultáneos no pueden gastar el mismo voto
+      const [c] = await tx(
+        `UPDATE codigos SET ${columna} = true WHERE codigo = $1 AND NOT ${columna} RETURNING codigo`, [codigo]);
       if (!c) {
         const [existe] = await tx('SELECT 1 FROM codigos WHERE codigo = $1', [codigo]);
-        throw existe ? no(409, 'Con este QR ya se votó.', 'usado')
+        throw existe ? no(409, `Con esta tarjeta ya se votó en ${p.sexo === 'm' ? 'varones' : 'damas'}.`, 'usado')
           : no(403, 'Escanea el QR de tu tarjeta para votar.', 'invalido');
       }
-      const [p] = await tx('UPDATE participantes SET votos = votos + 1 WHERE id = $1 RETURNING id', [participante]);
-      if (!p) throw no(404, 'Esa foto ya no está en la galería. Elige otra.'); // el QR queda sin gastar
+      const [sumado] = await tx(
+        'UPDATE participantes SET votos = votos + 1 WHERE id = $1 AND sexo = $2 RETURNING id', [participante, p.sexo]);
+      if (!sumado) throw no(404, 'Esa foto ya no está en la galería. Elige otra.'); // se deshace todo
     });
   } catch (e) {
     if (e.rechazo) return error(res, e.rechazo, e.message, e.motivo);
@@ -126,7 +132,7 @@ app.get('/api/admin/panel', async (req, res) => {
   const [participantes, lotes, [{ usados }]] = await Promise.all([
     lista(!ajustes.abierta),
     q('SELECT lote, count(*)::int AS total FROM codigos GROUP BY lote ORDER BY lote DESC'),
-    q('SELECT count(*)::int AS usados FROM codigos WHERE usado'),
+    q('SELECT count(*)::int AS usados FROM codigos WHERE usado_m OR usado_f'),
   ]);
   res.json({ ajustes, participantes, lotes, usados });
 });
@@ -144,6 +150,7 @@ app.patch('/api/admin/ajustes', async (req, res) => {
   res.json(a);
 });
 
+const SEXOS = ['m', 'f'];
 const jpeg = (b64) => {
   const b = Buffer.from(typeof b64 === 'string' ? b64 : '', 'base64');
   return b.length > 100 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? b : null;
@@ -154,10 +161,11 @@ app.post('/api/admin/participantes', async (req, res) => {
   const foto = jpeg(req.body?.foto);
   const miniatura = jpeg(req.body?.miniatura);
   if (!nombre) return error(res, 400, 'Falta el nombre.');
+  if (!SEXOS.includes(req.body.sexo)) return error(res, 400, 'Elige si es varón o dama.');
   if (!foto || !miniatura) return error(res, 400, 'La imagen no es válida.');
   const [p] = await q(
-    'INSERT INTO participantes (nombre, foto, miniatura) VALUES ($1, $2, $3) RETURNING id',
-    [nombre, foto, miniatura],
+    'INSERT INTO participantes (nombre, foto, miniatura, sexo) VALUES ($1, $2, $3, $4) RETURNING id',
+    [nombre, foto, miniatura, req.body.sexo],
   );
   res.status(201).json(p);
 });
@@ -165,9 +173,19 @@ app.post('/api/admin/participantes', async (req, res) => {
 app.param('id', (req, res, next, id) => (UUID.test(id) ? next() : error(res, 404, 'No existe.')));
 
 app.patch('/api/admin/participantes/:id', async (req, res) => {
+  const { id } = req.params;
+  if (req.body?.sexo !== undefined) {
+    if (!SEXOS.includes(req.body.sexo)) return error(res, 400, 'Elige si es varón o dama.');
+    // Con la votación abierta movería votos de una categoría a la otra
+    const [p] = await q(
+      `UPDATE participantes SET sexo = $1 WHERE id = $2
+       AND (sexo IS NULL OR NOT (SELECT abierta FROM ajustes)) RETURNING id`, [req.body.sexo, id]);
+    if (!p) return error(res, 409, 'Cierra la votación para cambiar a alguien de categoría.');
+    return res.json({ ok: true });
+  }
   const nombre = texto(req.body?.nombre, 80);
   if (!nombre) return error(res, 400, 'Falta el nombre.');
-  await q('UPDATE participantes SET nombre = $1 WHERE id = $2', [nombre, req.params.id]);
+  await q('UPDATE participantes SET nombre = $1 WHERE id = $2', [nombre, id]);
   res.json({ ok: true });
 });
 
@@ -191,6 +209,12 @@ app.post('/api/admin/codigos', async (req, res) => {
   res.status(201).json({ lote });
 });
 
+app.delete('/api/admin/codigos/lote/:lote', async (req, res) => {
+  if (!/^\d{1,9}$/.test(req.params.lote)) return error(res, 400, 'Lote inválido.');
+  await q('DELETE FROM codigos WHERE lote = $1', [Number(req.params.lote)]);
+  res.json({ ok: true });
+});
+
 app.get('/api/admin/codigos', async (req, res) => {
   const lote = Number(req.query.lote);
   if (!Number.isInteger(lote) || lote > 1e9) return error(res, 400, 'Lote inválido.');
@@ -204,7 +228,7 @@ app.post('/api/admin/reiniciar', async (req, res) => {
     const [a] = await tx('SELECT abierta FROM ajustes');
     if (a.abierta) return false;
     await tx('UPDATE participantes SET votos = 0');
-    await tx('UPDATE codigos SET usado = false');
+    await tx('UPDATE codigos SET usado_m = false, usado_f = false');
     return true;
   });
   if (!hecho) return error(res, 409, 'Cierra la votación antes de reiniciarla.');

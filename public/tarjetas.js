@@ -39,9 +39,9 @@ if (!r?.ok) {
   for (let i = 0; i < codigos.length; i += 9) {
     $('hojas').append(crear('div', { className: 'hoja' }, ...codigos.slice(i, i + 9).map((c) =>
       crear('div', { className: 'tarjeta' },
-        crear('h2', { textContent: 'Vota por la mejor pose' }),
+        crear('h2', { textContent: 'Vota por el mejor outfit de la noche' }),
         dibujarQR(`${location.origin}/#v=${c}`),
-        crear('p', { textContent: 'Escanea y elige tu foto favorita. Vale un solo voto y es anónimo.' }),
+        crear('p', { textContent: 'Escanea y elige un varón y una dama. Tu voto es anónimo.' }),
         crear('p', { className: 'firma', textContent: 'Con cariño, Landerito' })))));
   }
   $('imprimir').hidden = !codigos.length;

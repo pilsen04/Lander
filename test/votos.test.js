@@ -5,7 +5,7 @@ process.env.ADMIN_PASSWORD = 'clave-de-prueba';
 process.env.DATOS = 'memory://';
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? ''; // vacío = PGlite en memoria
 
-let servidor, base, admin, ana, beto;
+let servidor, base, admin, ana, eva, beto;
 let codigos;
 const foto = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]).toString('base64');
 
@@ -23,9 +23,11 @@ before(async () => {
   servidor = app.listen(0);
   base = `http://localhost:${servidor.address().port}/api`;
   admin = (await pedir('POST', '/login', { clave: 'clave-de-prueba' })).cookie;
-  const alta = (nombre) => pedir('POST', '/admin/participantes', { nombre, foto, miniatura: foto }, admin);
-  ana = (await alta('Ana')).json.id;
-  beto = (await alta('Beto')).json.id;
+  const alta = (nombre, sexo) => pedir('POST', '/admin/participantes', { nombre, sexo, foto, miniatura: foto }, admin);
+  ana = (await alta('Ana', 'f')).json.id;
+  eva = (await alta('Eva', 'f')).json.id;
+  beto = (await alta('Beto', 'm')).json.id;
+  assert.equal((await alta('Sin sexo')).estado, 400);
   const { lote } = (await pedir('POST', '/admin/codigos', { cantidad: 12 }, admin)).json;
   codigos = (await pedir('GET', `/admin/codigos?lote=${lote}`, null, admin)).json.codigos;
 });
@@ -47,6 +49,11 @@ test('los códigos son únicos y solo los ve el admin', async () => {
   assert.equal((await pedir('GET', '/admin/codigos?lote=1')).estado, 401);
   const otro = (await pedir('POST', '/admin/codigos', { cantidad: 1 }, admin)).json;
   assert.equal(otro.lote, 2);
+  const suelto = (await pedir('GET', '/admin/codigos?lote=2', null, admin)).json.codigos[0];
+  assert.equal((await pedir('DELETE', '/admin/codigos/lote/2')).estado, 401);
+  assert.equal((await pedir('DELETE', '/admin/codigos/lote/2', null, admin)).estado, 200);
+  assert.equal((await pedir('POST', '/estado', { codigo: suelto })).json.valido, false);
+  assert.equal((await panel()).lotes.length, 1);
 });
 
 test('cerrada no acepta votos', async () => {
@@ -54,18 +61,21 @@ test('cerrada no acepta votos', async () => {
   await ajustar({ abierta: true, resultados: true });
 });
 
-test('un voto por QR, también en simultáneo', async () => {
+test('un voto por categoría y por QR, también en simultáneo', async () => {
   const r = await Promise.all(Array.from({ length: 8 }, () => votar(ana, codigos[0])));
   assert.equal(r.filter((x) => x.estado === 200).length, 1);
+  assert.equal((await votar(eva, codigos[0])).json.codigo, 'usado'); // otra dama: no
+  assert.deepEqual((await pedir('POST', '/estado', { codigo: codigos[0] })).json, { valido: true, voto: { m: false, f: true } });
+  assert.equal((await votar(beto, codigos[0])).estado, 200); // un varón: sí
   assert.equal((await votar(beto, codigos[0])).json.codigo, 'usado');
+  assert.equal((await pedir('PATCH', `/admin/participantes/${beto}`, { sexo: 'f' }, admin)).estado, 409);
   assert.equal((await votar(beto, 'INVENTADO123')).json.codigo, 'invalido');
   assert.equal((await votar(beto)).json.codigo, 'invalido');
-  assert.equal((await pedir('POST', '/estado', { codigo: codigos[0] })).json.qr, 'usado');
 });
 
 test('si la foto no existe, el QR no se gasta', async () => {
   assert.equal((await votar('00000000-0000-4000-8000-000000000000', codigos[1])).estado, 404);
-  assert.equal((await pedir('POST', '/estado', { codigo: codigos[1] })).json.qr, 'valido');
+  assert.deepEqual((await pedir('POST', '/estado', { codigo: codigos[1] })).json, { valido: true, voto: { m: false, f: false } });
 });
 
 test('no se pierden votos simultáneos de personas distintas', async () => {
@@ -78,8 +88,8 @@ test('no se pierden votos simultáneos de personas distintas', async () => {
   assert.equal((await pedir('POST', '/admin/reiniciar', {}, admin)).estado, 409);
   await ajustar({ abierta: false });
   assert.equal(await votosDe(ana), 1);
-  assert.equal(await votosDe(beto), 11);
-  assert.equal((await pedir('GET', '/galeria')).json.participantes[0].votos, 11);
+  assert.equal(await votosDe(beto), 12);
+  assert.equal((await pedir('GET', '/galeria')).json.participantes[0].votos, 12);
 });
 
 test('la base no guarda nada que una el QR con lo votado', async () => {
@@ -88,7 +98,7 @@ test('la base no guarda nada que una el QR con lo votado', async () => {
     WHERE table_schema = 'public' AND table_name <> 'participantes' ORDER BY 1`);
   assert.deepEqual(columnas.map((x) => x.c), [
     'ajustes.abierta', 'ajustes.id', 'ajustes.resultados', 'ajustes.secreto',
-    'codigos.codigo', 'codigos.lote', 'codigos.usado', 'intentos.creado', 'intentos.ip',
+    'codigos.codigo', 'codigos.lote', 'codigos.usado_f', 'codigos.usado_m', 'intentos.creado', 'intentos.ip',
   ]);
 });
 
@@ -100,6 +110,6 @@ test('reiniciar deja todo en cero y los QR sirven de nuevo', async () => {
 });
 
 test('rechaza imágenes que no son JPEG', async () => {
-  const r = await pedir('POST', '/admin/participantes', { nombre: 'X', foto: 'PHN2Zz4=', miniatura: foto }, admin);
+  const r = await pedir('POST', '/admin/participantes', { nombre: 'X', sexo: 'm', foto: 'PHN2Zz4=', miniatura: foto }, admin);
   assert.equal(r.estado, 400);
 });
